@@ -276,7 +276,7 @@ export function Autocomplete({
                             placeholder={placeholder}
                             value={query ?? selected?.textValue ?? ''}
                             onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); }}
-                            onFocus={() => setOpen(true)}
+                            onClick={() => setOpen(true)}
                             onBlur={() => setQuery(null)}
                             onKeyDown={onKeyDown}
                             className="h-full w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
@@ -297,7 +297,13 @@ export function Autocomplete({
                         onInteractOutside={(event) => { if (anchorRef.current?.contains(event.target)) event.preventDefault(); }}
                         className="z-[200] w-[var(--radix-popover-trigger-width)] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
                     >
-                        <ul id={listId} role="listbox" className="max-h-64 overflow-y-auto">
+                        <ul
+                            id={listId}
+                            role="listbox"
+                            className="max-h-64 overflow-y-auto overscroll-contain"
+                            onWheel={(event) => event.stopPropagation()}
+                            onTouchMove={(event) => event.stopPropagation()}
+                        >
                             {filtered.length === 0 ? (
                                 <li className="px-2 py-2 text-sm text-muted-foreground">No results</li>
                             ) : filtered.map((item, index) => (
@@ -307,6 +313,7 @@ export function Autocomplete({
                                     aria-selected={item.key === selected?.key}
                                     onMouseDown={(event) => event.preventDefault()}
                                     onMouseEnter={() => setActive(index)}
+                                    ref={index === active ? (node) => node?.scrollIntoView?.({ block: 'nearest' }) : undefined}
                                     onClick={() => choose(item)}
                                     className={cn(
                                         'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-2 text-sm',
@@ -439,6 +446,7 @@ export function Modal({ isOpen, onOpenChange, onClose, size = 'md', isDismissabl
                 <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm" />
                 <DialogPrimitive.Content
                     aria-describedby={undefined}
+                    onOpenAutoFocus={(event) => { event.preventDefault(); event.target?.focus?.({ preventScroll: true }); }}
                     onInteractOutside={(event) => { if (!isDismissable) event.preventDefault(); }}
                     onEscapeKeyDown={(event) => { if (!isDismissable) event.preventDefault(); }}
                     className={cn(
