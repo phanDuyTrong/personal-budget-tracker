@@ -26,6 +26,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   useTransactions,
   useTransactionMutations,
+  useAllTransactions,
 } from "@/features/transactions/hooks";
 import { TRANSACTION_SORT_MODES } from "@/features/transactions/sort";
 import { useWallets } from "@/features/wallets/hooks";
@@ -48,6 +49,7 @@ import {
   AmountDisplay,
   ConfirmModal,
   Textarea,
+  PageHeader,
   DatePicker as CustomDatePicker,
 } from "@/components/ui";
 import { useToast } from "@/components/ui/useToast";
@@ -64,13 +66,11 @@ const getEmptyForm = () => ({
   isRecurring: false,
   isDebt: false,
   toWalletId: "",
+  linkedTransactionId: "",
 });
 
 const getErrorMessage = (err, fallback = "Error saving transaction") =>
   err instanceof Error && err.message ? err.message : fallback;
-
-const areAmountsEqual = (left, right) =>
-  Math.abs(Number(left || 0) - Number(right || 0)) < 0.0001;
 
 function QuickBudgetModal({
   open,
@@ -83,7 +83,7 @@ function QuickBudgetModal({
 }) {
   return (
     <Modal open={open} onClose={onClose} title="Create Budget" size="sm">
-      <form onSubmit={onSubmit} className="p-6 space-y-5">
+      <form onSubmit={onSubmit} className="pb-4 space-y-5">
         <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
           <p className="text-[10px] font-black uppercase tracking-widest text-neutral-500">
             Category
@@ -163,6 +163,8 @@ export function TransactionModal({ open, onClose, transaction }) {
             categoryId: txData.category_id || txData.categoryId || "",
             contactId: txData.contact_id || txData.contactId || "",
             tripId: txData.trip_id || txData.tripId || "",
+            linkedTransactionId:
+              txData.linked_transaction_id || txData.linkedTransactionId || "",
             isDebt:
               txData.is_debt !== undefined ? !!txData.is_debt : !!txData.isDebt,
             date: isDuplicate
@@ -173,24 +175,24 @@ export function TransactionModal({ open, onClose, transaction }) {
     [isDuplicate, txData],
   );
   const [form, setForm] = useState(buildFormState);
-  const [splits, setSplits] = useState(() =>
-    (txData?.splits || []).map((split) => ({
-      categoryId: split.category_id || split.categoryId || "",
-      amount: split.amount ?? "",
-      note: split.note || "",
-    })),
-  );
-  const [isSplit, setIsSplit] = useState(
-    () => (txData?.splits?.length || 0) > 0,
-  );
   const [quickBudgetOpen, setQuickBudgetOpen] = useState(false);
   const [quickBudgetAmount, setQuickBudgetAmount] = useState("");
-  const { create, update, setSplits: saveSplits } = useTransactionMutations();
+  const { create, update } = useTransactionMutations();
   const { create: createBudget } = useBudgetMutations();
   const { data: wallets = [] } = useWallets();
   const { data: categoryTree = [] } = useCategories();
   const { data: contacts = [] } = useContacts();
   const { data: trips = [] } = useTrips();
+  // Contact is "who this transaction's counterparty is" (who I paid / who paid
+  // me), not a settlement key - the expense side is often paid to a vendor
+  // while the income side comes back from individual people repaying their
+  // share, so linking must search across all expenses, not just same-contact
+  // ones.
+  const canLinkRepayment = form.type === "income";
+  const { data: linkableExpenses = [] } = useAllTransactions(
+    { type: "expense" },
+    { enabled: canLinkRepayment },
+  );
   const toast = useToast();
   const parsedFormDate = useMemo(() => {
     try {
@@ -277,15 +279,7 @@ export function TransactionModal({ open, onClose, transaction }) {
 
   useEffect(() => {
     setForm(buildFormState());
-    setSplits(
-      (txData?.splits || []).map((split) => ({
-        categoryId: split.category_id || split.categoryId || "",
-        amount: split.amount ?? "",
-        note: split.note || "",
-      })),
-    );
-    setIsSplit((txData?.splits?.length || 0) > 0);
-  }, [buildFormState, txData]);
+  }, [buildFormState]);
 
   useEffect(() => {
     if (!isTravelCategory && form.tripId) {
@@ -299,6 +293,12 @@ export function TransactionModal({ open, onClose, transaction }) {
     }
   }, [form.toWalletId, form.type]);
 
+  useEffect(() => {
+    if (!canLinkRepayment && form.linkedTransactionId) {
+      setForm((prev) => ({ ...prev, linkedTransactionId: "" }));
+    }
+  }, [canLinkRepayment, form.linkedTransactionId]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
@@ -306,41 +306,31 @@ export function TransactionModal({ open, onClose, transaction }) {
       if (parsedAmount <= 0) {
         throw new Error("Amount must be greater than 0.");
       }
+      if (!form.walletId) {
+        throw new Error("Please choose a wallet.");
+      }
+      if (form.type !== "transfer" && !form.categoryId) {
+        throw new Error("Please choose a category.");
+      }
       if (
         form.type === "transfer" &&
         (!form.toWalletId || form.toWalletId === form.walletId)
       ) {
         throw new Error("Please choose a different destination wallet.");
       }
-      if (isSplit) {
-        if (splits.length === 0) {
-          throw new Error("Please add at least one split.");
-        }
-        const hasInvalidSplit = splits.some(
-          (split) => !split.categoryId || parseMoneyInput(split.amount) <= 0,
-        );
-        if (hasInvalidSplit) {
-          throw new Error(
-            "Each split needs a category and an amount greater than 0.",
-          );
-        }
-        const splitTotal = splits.reduce(
-          (sum, split) => sum + parseMoneyInput(split.amount),
-          0,
-        );
-        if (!areAmountsEqual(splitTotal, parsedAmount)) {
-          throw new Error("Split total must match the transaction amount.");
-        }
-      }
 
-      let saved;
       if (isEdit) {
-        saved = await update.mutateAsync({ id: txData.id, ...form });
+        await update.mutateAsync({
+          id: txData.id,
+          ...form,
+          contactId: form.contactId === OTHER_VALUE ? "" : form.contactId,
+        });
       } else {
-        saved = await create.mutateAsync(form);
+        await create.mutateAsync({
+          ...form,
+          contactId: form.contactId === OTHER_VALUE ? "" : form.contactId,
+        });
       }
-      if (isSplit && splits.length > 0)
-        await saveSplits.mutateAsync({ id: saved.id, splits });
       toast(`Transaction ${isEdit ? "updated" : "created"}!`, "success");
       onClose();
     } catch (err) {
@@ -380,7 +370,7 @@ export function TransactionModal({ open, onClose, transaction }) {
       }
       size="lg"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="pb-4 space-y-4">
         <div className="grid grid-cols-2 gap-4">
           <Field label={`Amount (${sym})`}>
             <AmountInput
@@ -536,6 +526,23 @@ export function TransactionModal({ open, onClose, transaction }) {
           </Field>
         )}
         <Field label="For Who (Contact)">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              size="sm"
+              variant={form.contactId === OTHER_VALUE ? "solid" : "flat"}
+              color="primary"
+              className="font-bold"
+              onPress={() => handleFormChange("contactId", OTHER_VALUE)}
+            >
+              Khác
+            </Button>
+            {form.contactId === OTHER_VALUE && (
+              <span className="text-xs font-bold uppercase tracking-widest text-primary">
+                Selected
+              </span>
+            )}
+          </div>
           <Autocomplete
             placeholder="Search contact..."
             defaultFilter={viFilter}
@@ -545,13 +552,16 @@ export function TransactionModal({ open, onClose, transaction }) {
             }
             variant="flat"
           >
+            <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
+              Khác
+            </AutocompleteItem>
             {contacts.map((c) => (
               <AutocompleteItem key={c.id} textValue={c.name}>
                 {c.name}
               </AutocompleteItem>
             ))}
           </Autocomplete>
-          {form.contactId && (
+          {form.contactId && form.contactId !== OTHER_VALUE && (
             <div className="flex items-center gap-2 mt-2">
               <input
                 type="checkbox"
@@ -566,6 +576,33 @@ export function TransactionModal({ open, onClose, transaction }) {
             </div>
           )}
         </Field>
+        {canLinkRepayment && (
+          <Field label="Link as Repayment For (optional)">
+            <Autocomplete
+              placeholder="Search your earlier expenses (e.g. by description)..."
+              defaultFilter={viFilter}
+              selectedKey={form.linkedTransactionId || null}
+              onSelectionChange={(key) =>
+                handleFormChange("linkedTransactionId", key || "")
+              }
+              variant="flat"
+            >
+              {linkableExpenses.map((expense) => (
+                <AutocompleteItem
+                  key={expense.id}
+                  textValue={expense.description || "Expense"}
+                >
+                  {`${format(new Date(expense.date), "MMM d")} • ${Number(expense.amount).toLocaleString()} ${sym} • ${expense.description || "Expense"}`}
+                </AutocompleteItem>
+              ))}
+            </Autocomplete>
+            <p className="mt-1 text-xs text-neutral-500">
+              If this income is money coming back from an earlier expense (a
+              loan repaid, a fronted bill settled), link it here so spending
+              reports don&apos;t double count it.
+            </p>
+          </Field>
+        )}
         <Field label="Description">
           <Textarea
             placeholder="Optional note..."
@@ -636,92 +673,18 @@ export function TransactionModal({ open, onClose, transaction }) {
           </div>
         )}
 
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="split"
-            checked={isSplit}
-            onChange={(e) => setIsSplit(e.target.checked)}
-            className="rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
-          />
-          <label htmlFor="split" className="text-sm text-neutral-500">
-            Split transaction
-          </label>
-        </div>
-
-        {isSplit && (
-          <div className="space-y-2 p-3 rounded-xl bg-neutral-100/50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700">
-            <p className="text-xs font-medium text-neutral-500 mb-2">
-              Splits (must sum to total)
-            </p>
-            {splits.map((s, i) => (
-              <div key={i} className="flex gap-2 items-center">
-                <Autocomplete
-                  className="flex-1"
-                  placeholder="Search category..."
-                  defaultFilter={viFilter}
-                  selectedKey={s.categoryId || null}
-                  onSelectionChange={(key) => {
-                    const n = [...splits];
-                    n[i].categoryId = key || "";
-                    setSplits(n);
-                  }}
-                  variant="flat"
-                  size="sm"
-                >
-                  {flatCats.map((c) => (
-                    <AutocompleteItem key={c.id} textValue={c.name}>
-                      {c.label}
-                    </AutocompleteItem>
-                  ))}
-                </Autocomplete>
-                <AmountInput
-                  className="w-32"
-                  placeholder="0.00"
-                  value={s.amount}
-                  onChange={(e) => {
-                    const n = [...splits];
-                    n[i].amount = e.target.value;
-                    setSplits(n);
-                  }}
-                />
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="light"
-                  color="danger"
-                  onClick={() => setSplits(splits.filter((_, j) => j !== i))}
-                >
-                  ✕
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="light"
-              size="sm"
-              color="primary"
-              onClick={() =>
-                setSplits([...splits, { categoryId: "", amount: "" }])
-              }
-            >
-              + Add split
-            </Button>
-          </div>
-        )}
-
         <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
           <Button
             variant="light"
             onClick={onClose}
-            isDisabled={create.isPending || update.isPending || saveSplits.isPending}
+            isDisabled={create.isPending || update.isPending}
           >
             Cancel
           </Button>
           <Button
             color="primary"
             type="submit"
-            isLoading={create.isPending || update.isPending || saveSplits.isPending}
+            isLoading={create.isPending || update.isPending}
           >
             {isEdit
               ? "Save Changes"
@@ -783,6 +746,7 @@ function buildFiltersFromLocation(location) {
 
 const MIXED_VALUE = "__mixed__";
 const NONE_VALUE = "__none__";
+const OTHER_VALUE = "__other__";
 
 function getCommonValue(rows, getValue) {
   if (rows.length === 0) return "";
@@ -897,7 +861,7 @@ function BulkEditModal({
       )}
       size="lg"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="pb-4 space-y-4">
         <div className="rounded-3xl border border-amber-400/20 bg-amber-400/10 p-4">
           <p className="text-sm font-semibold text-neutral-900 dark:text-white">
             {t("transactions.bulkEditRule")}
@@ -1155,8 +1119,15 @@ export function Transactions() {
   const [page, setPage] = useState(1);
   const [selectedRowKeys, setSelectedRowKeys] = useState(new Set([]));
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const locationFilters = useMemo(() => buildFiltersFromLocation(location), [location.search]);
-  const [filters, setFilters] = useState(locationFilters);
+  const [filters, setFilters] = useState(() => buildFiltersFromLocation(location));
+  // Re-sync filters when the URL query changes (e.g. a Dashboard link while
+  // this page is open). Adjusting state during render avoids an extra effect pass.
+  const [syncedSearch, setSyncedSearch] = useState(location.search);
+  if (syncedSearch !== location.search) {
+    setSyncedSearch(location.search);
+    setFilters(buildFiltersFromLocation(location));
+    setPage(1);
+  }
   const [modal, setModal] = useState(null); // null | 'new' | transaction
   const [confirmDel, setConfirmDel] = useState(null);
   const [confirmBulkDel, setConfirmBulkDel] = useState(false);
@@ -1165,10 +1136,6 @@ export function Transactions() {
   const routeDraftTransaction = location.state?.openTransaction || null;
   const activeModal = modal || routeDraftTransaction;
 
-  useEffect(() => {
-    setFilters(locationFilters);
-    setPage(1);
-  }, [locationFilters]);
 
   const updateFilter = (k, v) => {
     setFilters((prev) => ({ ...prev, [k]: v }));
@@ -1345,13 +1312,13 @@ export function Transactions() {
 
   const columns = [
     { name: "SELECT", uid: "select" },
-    { name: "DATE", uid: "date" },
-    { name: "WALLET", uid: "wallet" },
-    { name: "TYPE/AMOUNT", uid: "amount" },
-    { name: "CATEGORY", uid: "category" },
-    { name: "CONTACT", uid: "contact" },
+    { name: "DATE", uid: "date", width: 140 },
+    { name: "WALLET", uid: "wallet", width: 120 },
+    { name: "TYPE/AMOUNT", uid: "amount", width: 150 },
+    { name: "CATEGORY", uid: "category", width: 150 },
+    { name: "CONTACT", uid: "contact", width: 150 },
     { name: "DESCRIPTION", uid: "description" },
-    { name: "ACTIONS", uid: "actions" },
+    { name: "ACTIONS", uid: "actions", width: 96 },
   ];
 
   const renderCell = React.useCallback((tx, columnKey) => {
@@ -1419,6 +1386,16 @@ export function Transactions() {
                 DEBT
               </Chip>
             )}
+            {tx.linked_transaction_id && (
+              <Chip
+                size="xs"
+                color="success"
+                variant="solid"
+                className="h-4 text-[9px]"
+              >
+                🔗 REPAYMENT
+              </Chip>
+            )}
           </div>
         );
       case "description":
@@ -1479,32 +1456,32 @@ export function Transactions() {
   }, [location.pathname, navigate, routeDraftTransaction]);
 
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-[1400px] mx-auto animate-in fade-in duration-500">
+    <div className="space-y-8 animate-in fade-in duration-500">
       {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
-            Transactions
-          </h1>
-          <p className="text-neutral-500">Manage and track your cash flow</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="bordered"
-            startContent={<ArrowDownTrayIcon className="h-4 w-4" />}
-            onClick={handleExport}
-          >
-            Export CSV
-          </Button>
-          <Button
-            color="primary"
-            startContent={<PlusIcon className="h-4 w-4" />}
-            onClick={() => setModal("new")}
-          >
-            Add Transaction
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        title="Transactions"
+        subtitle="Manage and track your cash flow"
+        actions={
+          <>
+            <Button
+              variant="bordered"
+              startContent={<ArrowDownTrayIcon className="h-4 w-4" />}
+              onClick={handleExport}
+              className="font-bold"
+            >
+              Export CSV
+            </Button>
+            <Button
+              color="primary"
+              startContent={<PlusIcon className="h-4 w-4" />}
+              onClick={() => setModal("new")}
+              className="font-bold"
+            >
+              Add Transaction
+            </Button>
+          </>
+        }
+      />
 
       {/* Glassmorphic Filters Card */}
       <div className="glass-card backdrop-blur-xl rounded-3xl p-6 shadow-sm space-y-4">
@@ -1674,12 +1651,13 @@ export function Transactions() {
         <Table
           aria-label="Transactions table"
           removeWrapper
-          className="bg-transparent min-w-[1120px]"
+          className="bg-transparent min-w-[980px]"
         >
           <TableHeader columns={columns}>
             {(column) => (
               <TableColumn
                 key={column.uid}
+                width={column.width}
                 className={`bg-neutral-100/50 dark:bg-neutral-800/50 text-muted-foreground font-bold uppercase py-4 ${
                   column.uid === "select"
                     ? "w-[56px] min-w-[56px] max-w-[56px] px-4"

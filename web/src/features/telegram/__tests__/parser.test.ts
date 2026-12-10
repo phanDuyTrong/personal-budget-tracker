@@ -170,6 +170,32 @@ describe("parseTelegramTransaction", () => {
     expect(withdraw.ok && withdraw.toWalletId).toBe("wallet-cash");
   });
 
+  it("still detects a transfer from the bare connector when both sides are real wallets", () => {
+    const result = parseTelegramTransaction(
+      "500k từ tiền mặt qua tài khoản",
+      context,
+    );
+    expect(result.ok && result.type).toBe("transfer");
+    expect(result.ok && result.walletId).toBe("wallet-cash");
+    expect(result.ok && result.toWalletId).toBe("wallet-account");
+  });
+
+  it("does not mistake a travel route description for a wallet transfer", () => {
+    // "từ Đà Lạt về SG" matches the same "từ ... về" connector as a transfer
+    // instruction, but neither side names a wallet - it's where the trip
+    // went, not where the money moved. The category keyword ("vé xe") must
+    // still resolve since the type must stay "expense".
+    const result = parseTelegramTransaction(
+      "mua vé xe Phương Trang từ Đà Lạt về SG 290k",
+      context,
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.type).toBe("expense");
+    expect(result.toWalletId).toBeNull();
+    expect(result.unmatched).not.toContain("toWallet");
+  });
+
   it("matches contacts from recipient-style Vietnamese wording", () => {
     const result = parseTelegramTransaction(
       "gửi Minh 50k bằng tài khoản",

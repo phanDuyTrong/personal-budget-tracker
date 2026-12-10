@@ -52,11 +52,6 @@ export const useCategoryMutations = () => {
                 .update({ category_id: newCategoryId || null })
                 .eq('category_id', id);
             if (txError) throw txError;
-            const { error: splitError } = await supabase
-                .from('transaction_splits')
-                .update({ category_id: newCategoryId || null })
-                .eq('category_id', id);
-            if (splitError) throw splitError;
         }, onSuccess: inv,
     });
     return { create, update, remove, reassign };

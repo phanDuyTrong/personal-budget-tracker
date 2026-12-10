@@ -32,12 +32,18 @@ export function ToastProvider({ children }) {
     return (
         <ToastContext.Provider value={add}>
             {children}
-            <div className="fixed bottom-6 right-6 z-[100] w-full max-w-sm space-y-3 pointer-events-none">
+            <div
+                role="region"
+                aria-label="Notifications"
+                aria-live="polite"
+                className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-[100] sm:w-full sm:max-w-sm space-y-3 pointer-events-none"
+            >
                 {toasts.map((toast) => {
                     const { bg, color } = iconColorMap[toast.type] || iconColorMap.info;
                     return (
                         <div
                             key={toast.id}
+                            role={toast.type === 'error' ? 'alert' : 'status'}
                             className="pointer-events-auto flex items-center gap-4 rounded-[1.5rem] p-4 shadow-2xl glass-modal backdrop-blur-2xl animate-in slide-in-from-right-full duration-300"
                         >
                             <div style={{ background: bg, color }} className="p-2 rounded-xl shrink-0">
@@ -59,6 +65,7 @@ export function ToastProvider({ children }) {
                             )}
                             <button
                                 onClick={() => remove(toast.id)}
+                                aria-label="Dismiss notification"
                                 className="shrink-0 text-neutral-400 transition-colors hover:text-neutral-600 dark:hover:text-neutral-200"
                             >
                                 <XMarkIcon className="h-5 w-5" />

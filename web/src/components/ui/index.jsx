@@ -6,7 +6,7 @@ import { DynamicIcon } from './DynamicIcon';
 export { DynamicIcon };
 export { ToastProvider } from './Toast';
 
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useFormatAmount, useT } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Button as HeroButton } from "@heroui/button";
 import { Input as HeroInput, Textarea as HeroTextarea } from "@heroui/input";
@@ -15,22 +15,37 @@ import { Skeleton as HeroSkeleton } from "@heroui/skeleton";
 import { Chip } from "@heroui/chip";
 
 // ── ConfirmModal ───────────────────────────────────────────────────
-export function ConfirmModal({ open, title, description, confirmLabel = 'Delete', onConfirm, onCancel, destructive = true }) {
+// onConfirm may return a promise: the confirm button shows a spinner and both
+// buttons are locked until it settles, so a double click cannot fire twice.
+export function ConfirmModal({ open, title, description, confirmLabel, onConfirm, onCancel, destructive = true }) {
+    const t = useT();
+    const [busy, setBusy] = React.useState(false);
+    const handleConfirm = async () => {
+        if (busy) return;
+        setBusy(true);
+        try {
+            await onConfirm?.();
+        } finally {
+            setBusy(false);
+        }
+    };
+    const handleCancel = () => { if (!busy) onCancel?.(); };
     return (
-        <HeroModal isOpen={open} onOpenChange={onCancel} backdrop="blur" size="sm">
+        <HeroModal isOpen={open} onOpenChange={handleCancel} backdrop="blur" size="sm" isDismissable={!busy}>
             <ModalContent className="glass-modal backdrop-blur-2xl rounded-[2rem]">
                 <ModalHeader className="font-black text-2xl px-8 pt-8">{title}</ModalHeader>
                 <ModalBody className="px-8 py-4">
                     <p className="text-sm font-medium text-neutral-500 leading-relaxed">{description}</p>
                 </ModalBody>
                 <ModalFooter className="px-8 pb-8 pt-2">
-                    <HeroButton variant="light" onPress={onCancel} className="font-bold">Cancel</HeroButton>
-                    <HeroButton 
-                        color={destructive ? "danger" : "primary"} 
-                        onPress={onConfirm}
+                    <HeroButton variant="light" onPress={handleCancel} isDisabled={busy} className="font-bold">{t('common.cancel')}</HeroButton>
+                    <HeroButton
+                        color={destructive ? "danger" : "primary"}
+                        onPress={handleConfirm}
+                        isLoading={busy}
                         className="font-black px-8"
                     >
-                        {confirmLabel}
+                        {confirmLabel || t('common.delete')}
                     </HeroButton>
                 </ModalFooter>
             </ModalContent>
@@ -59,13 +74,13 @@ export function EmptyState({ icon: Icon, title, description, action }) {
     return (
         <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
             {Icon && (
-                <div className="w-20 h-20 rounded-[2rem] flex items-center justify-center bg-primary/5 text-primary/20 animate-pulse">
+                <div className="w-20 h-20 rounded-[2rem] flex items-center justify-center bg-primary/10 text-primary/70">
                     <Icon className="h-10 w-10" />
                 </div>
             )}
             <div className="space-y-1">
                 <p className="font-black text-xl tracking-tight text-neutral-900 dark:text-white">{title}</p>
-                {description && <p className="text-sm font-medium text-neutral-400 max-w-xs mx-auto">{description}</p>}
+                {description && <p className="text-sm font-medium text-neutral-500 max-w-xs mx-auto">{description}</p>}
             </div>
             {action && <div className="pt-4">{action}</div>}
         </div>
@@ -87,7 +102,7 @@ export function AmountDisplay({ amount, type, className = '' }) {
 
 // ── CategoryBadge ─────────────────────────────────────────────────
 export function CategoryBadge({ category, parent }) {
-    if (!category) return <span className="text-[10px] font-black text-neutral-400 uppercase tracking-widest">Uncategorized</span>;
+    if (!category) return <span className="text-xs font-semibold text-neutral-500">Uncategorized</span>;
     return (
         <div className="flex items-center gap-2">
             <div 
@@ -97,7 +112,7 @@ export function CategoryBadge({ category, parent }) {
                 <DynamicIcon name={category.icon} className="h-4 w-4" />
             </div>
             <div className="flex flex-col">
-                {parent && <span className="text-[8px] font-black text-neutral-400 uppercase tracking-widest leading-none mb-1">{parent.name}</span>}
+                {parent && <span className="text-[10px] font-bold text-neutral-500 leading-none mb-1">{parent.name}</span>}
                 <span className="text-xs font-black text-neutral-900 dark:text-white tracking-tight leading-none">
                     {category.name}
                 </span>
@@ -134,7 +149,7 @@ export function Field({ label, error, children }) {
         <div className="space-y-2">
             {label && <label className="text-xs font-black text-neutral-500 uppercase tracking-widest px-1">{label}</label>}
             {children}
-            {error && <p className="text-[10px] font-bold text-danger px-1 uppercase tracking-wider">{error}</p>}
+            {error && <p role="alert" className="text-xs font-medium text-danger px-1">{error}</p>}
         </div>
     );
 }
@@ -228,6 +243,31 @@ export function Button({ variant = 'primary', size = 'md', className = '', child
 }
 
 // ── GlassCard ───────────────────────────────────────────────────────
+// Shared page title block so every page has the same heading size, spacing
+// and action alignment.
+export function PageHeader({ title, subtitle, actions }) {
+    return (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+            <div className="min-w-0">
+                <h1 className="text-3xl md:text-4xl font-black tracking-tight text-neutral-900 dark:text-white">{title}</h1>
+                {subtitle && <p className="text-neutral-500 mt-1">{subtitle}</p>}
+            </div>
+            {actions && <div className="flex flex-wrap items-center gap-2 md:gap-3 shrink-0">{actions}</div>}
+        </div>
+    );
+}
+
+// Card/section heading with the orange accent bar, used for every card title.
+export function CardTitle({ children, size = 'lg', className = '' }) {
+    const large = size === 'lg';
+    return (
+        <h2 className={`flex items-center gap-3 font-black tracking-tight text-neutral-900 dark:text-white ${large ? 'text-2xl' : 'text-xl'} ${className}`}>
+            <span className={`${large ? 'h-6' : 'h-5'} w-2 rounded-full bg-primary inline-block shrink-0`} />
+            {children}
+        </h2>
+    );
+}
+
 export function GlassCard({ children, className = '' }) {
     return (
         <div className={`glass-card backdrop-blur-xl rounded-3xl p-6 shadow-sm transition-all ${className}`}>

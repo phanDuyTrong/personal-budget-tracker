@@ -102,7 +102,6 @@ function RealtimeFinanceSync() {
         const channel = supabase
             .channel(`budget-sync-${userId}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, invalidateFinance)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'transaction_splits' }, invalidateFinance)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, invalidateFinance)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'budgets' }, invalidateFinance)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, invalidateFinance)

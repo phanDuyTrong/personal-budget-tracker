@@ -31,7 +31,7 @@ function ContactModal({ open, onClose, contact }) {
 
     return (
         <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Contact' : 'New Contact'}>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+            <form onSubmit={handleSubmit} className="pb-4 space-y-4">
                 <Field label="Full Name">
                     <Input placeholder="e.g. John Doe, Salary Company" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required />
                 </Field>
@@ -76,7 +76,7 @@ export function Contacts() {
     );
 
     return (
-        <div className="p-4 md:p-6 space-y-5 max-w-[1400px] mx-auto">
+        <div className="space-y-5">
             {/* Header */}
             <div className="flex flex-wrap items-center justify-between gap-3">
                 <div>

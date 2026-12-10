@@ -42,3 +42,37 @@ export function calculateDashboardKPIs({
         },
     };
 }
+
+export type BudgetHealthRow = { amount?: number | string | null; spent?: number | string | null };
+
+// Overall progress across every budget in the selected month. `month` is
+// 0-based (as in Dashboard state); `today` gives the current year/month/day
+// so the "how far through the month are we" marker can be computed.
+export function summarizeOverallBudget(
+    rows: BudgetHealthRow[] = [],
+    year: number,
+    month: number,
+    today: { year: number; month: number; day: number },
+) {
+    const totalBudget = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+    const totalSpent = rows.reduce((sum, row) => sum + (Number(row.spent) || 0), 0);
+    const percentage = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
+
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const selected = year * 12 + month;
+    const current = today.year * 12 + (today.month - 1);
+    let elapsedPercentage = 0;
+    if (selected < current) elapsedPercentage = 100;
+    else if (selected === current) elapsedPercentage = Math.min(today.day / daysInMonth, 1) * 100;
+
+    return {
+        totalBudget,
+        totalSpent,
+        remaining: totalBudget - totalSpent,
+        percentage,
+        elapsedPercentage,
+        isOver: totalBudget > 0 && totalSpent > totalBudget,
+        // Spending faster than the month is progressing.
+        isAheadOfPace: totalBudget > 0 && percentage > elapsedPercentage,
+    };
+}

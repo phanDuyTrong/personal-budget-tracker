@@ -244,13 +244,26 @@ function hasTransferConnector(text: string) {
   return /\b(?:tu|from)\b.+\b(?:sang|qua|to|vao|into|ve|den)\b/.test(text);
 }
 
-function detectType(text: string): "expense" | "income" | "transfer" {
+function detectType(
+  text: string,
+  wallets: TelegramItem[] = [],
+): "expense" | "income" | "transfer" {
   const normalized = normalizeText(text);
-  if (
-    hasTransferConnector(normalized) ||
-    TRANSFER_KEYWORDS.some((keyword) => normalized.includes(keyword))
-  )
+  if (TRANSFER_KEYWORDS.some((keyword) => normalized.includes(keyword))) {
     return "transfer";
+  }
+  if (hasTransferConnector(normalized)) {
+    // "từ A về/qua/sang B" also matches everyday phrasing that has nothing to
+    // do with wallets, e.g. "mua vé xe từ Đà Lạt về SG" (a travel expense
+    // description, not a transfer instruction). Only treat the connector as
+    // a transfer when one of its sides actually resolves to a known wallet -
+    // otherwise this swallows every "from X to/back Y" expense description.
+    const { fromWallet, toWallet } = findWalletsAroundTransferConnector(
+      wallets,
+      normalized,
+    );
+    if (fromWallet || toWallet) return "transfer";
+  }
   if (
     /(?:^|\s)(?:nhan|thu|hoan tien|refund|salary|received|income)\b/.test(
       normalized,
@@ -576,10 +589,10 @@ export function parseTelegramTransaction(
     };
   }
 
-  const type = detectType(input);
   const wallets = context.wallets.filter(
     (wallet) => !wallet.type || wallet.type !== "deleted",
   );
+  const type = detectType(input, wallets);
   const allCategories = flattenTelegramItems(context.categories);
   const categories = flattenTelegramItems(context.categories).filter(
     (category) => categoryMatchesType(category, type, allCategories),

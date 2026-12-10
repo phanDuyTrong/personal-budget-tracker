@@ -19,8 +19,8 @@ export const useTripsWithCost = () => useQuery({
         if (error) throw error;
         if (!trips || trips.length === 0) return [];
         const tripIds = trips.map(t => t.id);
-        const { data: txs } = await supabase.from('transactions')
-            .select('trip_id, amount')
+        const { data: txs } = await supabase.from('transactions_net')
+            .select('trip_id, amount:net_amount')
             .in('trip_id', tripIds)
             .eq('type', 'expense');
         const costMap: Record<string, number> = {};
@@ -35,7 +35,9 @@ export const useTripTransactions = (tripId: string | null | undefined) => useQue
     queryKey: ['transactions', 'trip', tripId],
     enabled: !!tripId,
     queryFn: async () => {
-        const { data, error } = await supabase.from('transactions')
+        // Fetches from the net-aware view so KPI/category totals below can use
+        // net_amount (settled pass-through excluded) while row display keeps amount.
+        const { data, error } = await supabase.from('transactions_net')
             .select('*, wallet:wallets!wallet_id(id,name), category:categories(id,name,icon,color,parent_id), contact:contacts(id,name)')
             .eq('trip_id', tripId)
             .order('created_at', { ascending: false });

@@ -44,6 +44,7 @@ import {
     ConfirmModal,
     GlassCard,
     EmptyState,
+    PageHeader,
     DatePicker as CustomDatePicker,
 } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
@@ -235,8 +236,8 @@ function TripDetailView({ trip, onBack, formatAmount }) {
     }, [expenseTransactions, filters, selectedCategoryIds]);
 
     const kpis = useMemo(() => {
-        const total = expenseTransactions.reduce((s, tx) => s + Number(tx.amount), 0);
-        const filteredTotal = filteredTransactions.reduce((s, tx) => s + Number(tx.amount), 0);
+        const total = expenseTransactions.reduce((s, tx) => s + Number(tx.net_amount ?? tx.amount), 0);
+        const filteredTotal = filteredTransactions.reduce((s, tx) => s + Number(tx.net_amount ?? tx.amount), 0);
         const days = Math.max(differenceInDays(parseISO(trip.end_date), parseISO(trip.start_date)) + 1, 1);
         return { total, filteredTotal, avg: days > 0 ? total / days : 0, days };
     }, [expenseTransactions, filteredTransactions, trip]);
@@ -246,7 +247,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
         expenseTransactions.forEach((tx) => {
             const category = categoryMap.get(tx.category_id);
             const name = category?.level2Name || tx.category?.name || 'Khác';
-            groups[name] = (groups[name] || 0) + Number(tx.amount);
+            groups[name] = (groups[name] || 0) + Number(tx.net_amount ?? tx.amount);
         });
         let cursor = 0;
         return Object.entries(groups)
@@ -305,7 +306,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
             </div>
 
             <div>
-                <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white mb-1">{trip.name}</h1>
+                <h1 className="text-3xl md:text-4xl font-black tracking-tight text-neutral-900 dark:text-white mb-1">{trip.name}</h1>
                 <div className="flex flex-wrap items-center gap-4 text-neutral-500 text-sm">
                     {trip.destination && (
                         <span className="flex items-center gap-1">
@@ -610,7 +611,7 @@ export function TravelTracker() {
     // Show detail view when a trip is selected
     if (selectedTrip) {
         return (
-            <div className="p-4 md:p-8 max-w-[1400px] mx-auto">
+            <div>
                 <TripDetailView
                     trip={selectedTrip}
                     onBack={() => setSelectedTrip(null)}
@@ -621,17 +622,17 @@ export function TravelTracker() {
     }
 
     return (
-        <div className="p-4 md:p-8 space-y-8 animate-in fade-in duration-500 max-w-[1400px] mx-auto">
+        <div className="space-y-8 animate-in fade-in duration-500">
             {/* Header */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white mb-1">Theo dõi du lịch</h1>
-                    <p className="text-neutral-500">Quản lý và theo dõi chi tiêu các chuyến đi của bạn</p>
-                </div>
-                <Button color="primary" startContent={<PlusIcon className="w-4 h-4" />} onClick={openCreate} className="font-bold">
-                    Thêm chuyến đi
-                </Button>
-            </div>
+            <PageHeader
+                title="Theo dõi du lịch"
+                subtitle="Quản lý và theo dõi chi tiêu các chuyến đi của bạn"
+                actions={
+                    <Button color="primary" startContent={<PlusIcon className="w-4 h-4" />} onClick={openCreate} className="font-bold">
+                        Thêm chuyến đi
+                    </Button>
+                }
+            />
 
             {/* Trips Table */}
             <GlassCard className="!p-0 overflow-hidden overflow-x-auto">

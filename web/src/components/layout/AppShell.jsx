@@ -6,7 +6,6 @@ import { useSettingsStore } from '@/stores/settingsStore';
 import { useAuthStore } from '@/stores/authStore';
 import { supabase } from '@/lib/supabase';
 
-// We'll use lucide-react if heroicons aren't preferred, or just import from heroicons
 import { 
     Squares2X2Icon, 
     WalletIcon as WalletHero, 
@@ -89,21 +88,22 @@ export function AppShell() {
                         </div>
                         <div className="flex-1 min-w-0">
                             <p className="text-sm font-semibold truncate">{user?.email || 'User'}</p>
-                            <p className="text-xs text-muted-foreground truncate">Budgetify Account</p>
-                        </div>
+                                                    </div>
                     </div>
                     <div className="flex gap-2 mt-2 px-1">
                         <button 
                             onClick={toggleTheme}
                             className="flex-1 flex justify-center items-center gap-2 p-2 rounded-lg text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
-                            title="Toggle Theme"
+                            title={theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
+                            aria-label={theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
                         >
                             {theme === 'dark' ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
                         </button>
                         <button 
                             onClick={handleLogout}
                             className="flex-1 flex justify-center items-center gap-2 p-2 rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-500 transition-colors"
-                            title="Logout"
+                            title={t('common.logout')}
+                            aria-label={t('common.logout')}
                         >
                             <ArrowRightOnRectangleIcon className="w-5 h-5" />
                         </button>
@@ -119,6 +119,9 @@ export function AppShell() {
                 </div>
                 <button 
                     onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
+                    aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+                    aria-expanded={isMobileMenuOpen}
+                    aria-controls="mobile-nav"
                     className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg"
                 >
                     {isMobileMenuOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
@@ -126,9 +129,8 @@ export function AppShell() {
             </div>
 
             {/* Mobile Nav Overlay */}
-            {/* Mobile Nav Overlay */}
             {isMobileMenuOpen && (
-                <div className="md:hidden fixed inset-0 z-40 bg-neutral-50 dark:bg-neutral-950 pt-16 flex flex-col animate-in slide-in-from-top duration-300">
+                <div id="mobile-nav" className="md:hidden fixed inset-0 z-40 bg-neutral-50 dark:bg-neutral-950 pt-16 flex flex-col animate-in slide-in-from-top duration-300">
                     <div className="flex-1 overflow-y-auto flex flex-col">
                         <nav className="p-4 space-y-1 flex-1">
                             {navItems.map((item) => (
@@ -164,14 +166,14 @@ export function AppShell() {
                                     className="flex-1 flex justify-center items-center gap-2 p-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-foreground"
                                 >
                                     {theme === 'dark' ? <SunIcon className="w-6 h-6" /> : <MoonIcon className="w-6 h-6" />}
-                                    <span className="font-medium">Theme</span>
+                                    <span className="font-medium">{theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}</span>
                                 </button>
                                 <button 
                                     onClick={handleLogout}
                                     className="flex-1 flex justify-center items-center gap-2 p-3 rounded-xl bg-red-500/10 text-red-500"
                                 >
                                     <ArrowRightOnRectangleIcon className="w-6 h-6" />
-                                    <span className="font-medium">Logout</span>
+                                    <span className="font-medium">{t('common.logout')}</span>
                                 </button>
                             </div>
                         </div>
@@ -182,7 +184,7 @@ export function AppShell() {
             {/* Main Content */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
                 <div className="flex-1 overflow-y-auto pt-16 md:pt-0">
-                    <div className="max-w-7xl mx-auto p-4 md:p-8">
+                    <div className="max-w-[1400px] mx-auto p-4 md:p-8">
                         <Outlet />
                     </div>
                 </div>

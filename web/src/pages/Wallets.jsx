@@ -23,7 +23,7 @@ import {
     Field, 
     EmptyState, 
     ConfirmModal
-, GlassCard } from '@/components/ui';
+, GlassCard, PageHeader } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -65,7 +65,7 @@ function WalletModal({ open, onClose, wallet }) {
 
     return (
         <Modal open={open} onClose={onClose} title={isEdit ? `Edit "${wallet.name}"` : 'New Wallet'}>
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroInput 
                     label="Wallet Name"
                     placeholder="e.g. Main Checking" 
@@ -122,7 +122,9 @@ export function Wallets() {
         try {
             await remove.mutateAsync(wallet.id);
             toast('Wallet removed', 'success');
-        } catch { toast('Error deleting wallet', 'error'); }
+        } catch (err) {
+            toast(err instanceof Error && err.message ? err.message : 'Error deleting wallet', 'error');
+        }
         setConfirmDel(null);
     };
 
@@ -138,17 +140,17 @@ export function Wallets() {
     const totalBalance = wallets.reduce((s, a) => s + Number(a.liveBalance), 0);
 
     return (
-        <div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500">
+        <div className="space-y-8 animate-in fade-in duration-500">
             {/* Header Section */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Wallets</h1>
-                    <p className="text-neutral-500">Manage your bank accounts, wallets, and cards</p>
-                </div>
-                <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
-                    New Wallet
-                </Button>
-            </div>
+            <PageHeader
+                title="Wallets"
+                subtitle="Manage your bank accounts, wallets, and cards"
+                actions={
+                    <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
+                        New Wallet
+                    </Button>
+                }
+            />
 
             {/* Total Balance Card */}
             {wallets.length > 0 && (
@@ -218,7 +220,7 @@ export function Wallets() {
             <ConfirmModal
                 open={!!confirmDel}
                 title={`Remove "${confirmDel?.name}"?`}
-                description="The wallet will be hidden. Transactions linked to it are preserved."
+                description="The wallet will be hidden from lists and balances. Its past transactions stay in history and still count toward income and expense reports."
                 onConfirm={() => handleDelete(confirmDel)}
                 onCancel={() => setConfirmDel(null)}
             />

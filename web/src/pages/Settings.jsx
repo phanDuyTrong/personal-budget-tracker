@@ -1,4 +1,4 @@
-import { GlassCard } from "@/components/ui";
+import { ConfirmModal, GlassCard, PageHeader } from "@/components/ui";
 import React, { useEffect, useState } from "react";
 import {
   CheckIcon,
@@ -73,6 +73,8 @@ function TelegramBotSettings() {
   const [linkCode, setLinkCode] = useState(null);
   const [templates, setTemplates] = useState([]);
   const [loading, setLoading] = useState(false);
+  // { title, description, confirmLabel, run } for destructive Telegram actions
+  const [pendingConfirm, setPendingConfirm] = useState(null);
 
   const loadStatus = async () => {
     const { data, error } = await supabase.functions.invoke("telegram-config", {
@@ -363,7 +365,15 @@ function TelegramBotSettings() {
               <Button
                 color="danger"
                 variant="light"
-                onClick={handleUnlink}
+                onClick={() =>
+                  setPendingConfirm({
+                    title: "Unlink Telegram?",
+                    description:
+                      "The bot will stop recording transactions and sending weekly reminders until you link it again with a new code.",
+                    confirmLabel: "Unlink",
+                    run: handleUnlink,
+                  })
+                }
                 isLoading={loading}
               >
                 Unlink
@@ -566,7 +576,13 @@ function TelegramBotSettings() {
                     size="sm"
                     color="danger"
                     variant="light"
-                    onClick={() => handleDeleteTemplate(template.id)}
+                    onClick={() =>
+                      setPendingConfirm({
+                        title: `Delete "${template.name}"?`,
+                        description: `The trigger "${template.trigger_text}" will stop working in Telegram.`,
+                        run: () => handleDeleteTemplate(template.id),
+                      })
+                    }
                     isLoading={loading}
                   >
                     Delete
@@ -594,6 +610,17 @@ function TelegramBotSettings() {
           </div>
         )}
       </div>
+      <ConfirmModal
+        open={!!pendingConfirm}
+        title={pendingConfirm?.title}
+        description={pendingConfirm?.description}
+        confirmLabel={pendingConfirm?.confirmLabel}
+        onConfirm={async () => {
+          await pendingConfirm?.run();
+          setPendingConfirm(null);
+        }}
+        onCancel={() => setPendingConfirm(null)}
+      />
     </div>
   );
 }
@@ -626,15 +653,10 @@ export function Settings() {
   };
 
   return (
-    <div className="p-4 md:p-8 max-w-[900px] mx-auto space-y-8 animate-in fade-in duration-500">
-      <div>
-        <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">
-          {t("settings.title")}
-        </h1>
-        <p className="text-neutral-500">{t("settings.subtitle")}</p>
-      </div>
+    <div className="space-y-8 animate-in fade-in duration-500">
+      <PageHeader title={t("settings.title")} subtitle={t("settings.subtitle")} />
 
-      <GlassCard className="space-y-12">
+      <GlassCard className="space-y-12 max-w-4xl">
         {/* Theme */}
         <Section
           icon={ComputerDesktopIcon}
@@ -747,6 +769,7 @@ export function Settings() {
             variant="flat"
             size="lg"
             className="w-full md:w-fit"
+            classNames={{ cursor: "dark:!bg-neutral-800", tabContent: "group-data-[selected=true]:text-primary group-data-[selected=true]:font-bold" }}
           >
             <Tab
               key="en"
@@ -784,6 +807,7 @@ export function Settings() {
               variant="flat"
               size="lg"
               className="w-full md:w-fit"
+              classNames={{ cursor: "dark:!bg-neutral-800", tabContent: "group-data-[selected=true]:text-primary group-data-[selected=true]:font-bold" }}
             >
               <Tab key="USD" title="$ USD – US Dollar" />
               <Tab key="VND" title="₫ VND – Việt Nam Đồng" />

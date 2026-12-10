@@ -9,7 +9,7 @@ import { Chip } from "@heroui/chip";
 import { Accordion, AccordionItem } from "@heroui/accordion";
 import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/modal";
 import { useCategories, useCategoryMutations } from '@/features/categories/hooks';
-import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon , GlassCard } from '@/components/ui';
+import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon, GlassCard, PageHeader } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 
 const ICONS = [
@@ -69,7 +69,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
 
     return (
         <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Category' : parentCategory ? `New Sub-category under "${parentCategory.name}"` : 'New Category'}>
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroInput 
                     label="Name"
                     placeholder="Category name" 
@@ -189,7 +189,7 @@ export function Categories() {
             toast('Deleted', 'success');
         } catch (err) {
             const code = err && typeof err === 'object' ? err.code : undefined;
-            if (code === 'LINKED_TRANSACTIONS' || code === 'LINKED_SPLITS') { setReassignModal(cat); }
+            if (code === 'LINKED_TRANSACTIONS') { setReassignModal(cat); }
             else { toast(getErrorMessage(err), 'error'); }
         }
         setConfirmDel(null);
@@ -205,13 +205,12 @@ export function Categories() {
     };
 
     return (
-        <div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Categories</h1>
-                    <p className="text-neutral-500">Organize your income and expenses</p>
-                </div>
-                <div className="flex gap-2">
+        <div className="space-y-8 animate-in fade-in duration-500">
+            <PageHeader
+                title="Categories"
+                subtitle="Organize your income and expenses"
+                actions={
+                    <>
                     <HeroSelect 
                         className="w-32"
                         selectedKeys={[filter]} 
@@ -225,8 +224,9 @@ export function Categories() {
                     <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal({ category: null, parentCategory: null })} className="font-bold">
                         Add Category
                     </Button>
-                </div>
-            </div>
+                    </>
+                }
+            />
 
             {isLoading ? (
                 <div className="space-y-4">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-3xl" />)}</div>

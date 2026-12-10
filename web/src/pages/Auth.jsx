@@ -6,9 +6,11 @@ import { EyeIcon, EyeSlashIcon, ShieldCheckIcon } from '@heroicons/react/24/outl
 import { Button } from "@heroui/button";
 import { Input } from "@heroui/input";
 import { Card } from "@heroui/card";
+import { useT } from '@/hooks/useTranslation';
 
 function AuthLayout({ title, subtitle, children }) {
     const { user, isReady } = useAuthStore();
+    const t = useT();
 
     if (!isReady) {
         return (
@@ -41,9 +43,9 @@ function AuthLayout({ title, subtitle, children }) {
                 <Card className="glass-card backdrop-blur-2xl p-8 rounded-[2.5rem] shadow-2xl">
                     {children}
                 </Card>
-                <div className="flex items-center justify-center gap-2 text-[10px] font-black text-neutral-400 uppercase tracking-widest">
+                <div className="flex items-center justify-center gap-2 text-xs font-semibold text-neutral-500">
                     <ShieldCheckIcon className="h-4 w-4" />
-                    Secure & Encrypted
+                    {t('auth.secure')}
                 </div>
             </div>
         </div>
@@ -57,6 +59,7 @@ export function Login() {
     const [showPw, setShowPw] = useState(false);
     const { setAuth } = useAuthStore();
     const navigate = useNavigate();
+    const t = useT();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -69,11 +72,11 @@ export function Login() {
     };
 
     return (
-        <AuthLayout title="Welcome back" subtitle="Sign in to your Budget Manager">
+        <AuthLayout title={t('auth.loginTitle')} subtitle={t('auth.loginSubtitle')}>
             <form onSubmit={handleSubmit} className="space-y-6">
                 <Input 
                     type="email" 
-                    label="Email"
+                    label={t('auth.email')}
                     placeholder="you@example.com" 
                     value={form.email}
                     onValueChange={v => setForm(f => ({ ...f, email: v }))} 
@@ -84,7 +87,7 @@ export function Login() {
                 
                 <Input 
                     type={showPw ? 'text' : 'password'} 
-                    label="Password"
+                    label={t('auth.password')}
                     placeholder="••••••••" 
                     value={form.password}
                     onValueChange={v => setForm(f => ({ ...f, password: v }))} 
@@ -92,13 +95,13 @@ export function Login() {
                     variant="flat"
                     className="font-bold"
                     endContent={
-                        <button type="button" onClick={() => setShowPw(s => !s)} className="text-neutral-400 focus:outline-none">
+                        <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? t('auth.hidePassword') : t('auth.showPassword')} className="text-neutral-400 hover:text-neutral-600 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
                             {showPw ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
                         </button>
                     }
                 />
 
-                {error && <p className="text-[10px] font-bold text-center text-danger uppercase tracking-wider">{error}</p>}
+                {error && <p role="alert" className="text-sm font-medium text-center text-danger">{error}</p>}
                 
                 <Button 
                     type="submit" 
@@ -106,13 +109,13 @@ export function Login() {
                     color="primary"
                     className="w-full font-black text-lg py-7 rounded-2xl shadow-xl shadow-primary/20"
                 >
-                    Sign in
+                    {t('auth.signIn')}
                 </Button>
             </form>
             <div className="pt-6 border-t border-white/20 dark:border-neutral-800/20 mt-6">
                 <p className="text-center text-sm font-medium text-neutral-500">
-                    Don't have an account?{' '}
-                    <Link to="/register" className="font-black text-primary hover:underline">Register</Link>
+                    {t('auth.noAccount')}{' '}
+                    <Link to="/register" className="font-black text-primary hover:underline">{t('auth.register')}</Link>
                 </p>
             </div>
         </AuthLayout>
@@ -126,6 +129,7 @@ export function Register() {
     const [showPw, setShowPw] = useState(false);
     const { setAuth } = useAuthStore();
     const navigate = useNavigate();
+    const t = useT();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -142,11 +146,11 @@ export function Register() {
     };
 
     return (
-        <AuthLayout title="Create account" subtitle="Start tracking your finances today">
+        <AuthLayout title={t('auth.registerTitle')} subtitle={t('auth.registerSubtitle')}>
             <form onSubmit={handleSubmit} className="space-y-6">
                 <Input 
-                    label="Full Name"
-                    placeholder="John Doe" 
+                    label={t('auth.fullName')}
+                    placeholder="Nguyễn Văn A" 
                     value={form.fullName}
                     onValueChange={v => setForm(f => ({ ...f, fullName: v }))} 
                     variant="flat"
@@ -154,7 +158,7 @@ export function Register() {
                 />
                 <Input 
                     type="email" 
-                    label="Email"
+                    label={t('auth.email')}
                     placeholder="you@example.com" 
                     value={form.email}
                     onValueChange={v => setForm(f => ({ ...f, email: v }))} 
@@ -164,20 +168,20 @@ export function Register() {
                 />
                 <Input 
                     type={showPw ? 'text' : 'password'} 
-                    label="Password"
-                    placeholder="Min 6 characters" 
+                    label={t('auth.password')}
+                    placeholder={t('auth.passwordHint')} 
                     value={form.password}
                     onValueChange={v => setForm(f => ({ ...f, password: v }))} 
                     required
                     variant="flat"
                     className="font-bold"
                     endContent={
-                        <button type="button" onClick={() => setShowPw(s => !s)} className="text-neutral-400 focus:outline-none">
+                        <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? t('auth.hidePassword') : t('auth.showPassword')} className="text-neutral-400 hover:text-neutral-600 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
                             {showPw ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
                         </button>
                     }
                 />
-                {error && <p className="text-[10px] font-bold text-center text-danger uppercase tracking-wider">{error}</p>}
+                {error && <p role="alert" className="text-sm font-medium text-center text-danger">{error}</p>}
                 
                 <Button 
                     type="submit" 
@@ -185,13 +189,13 @@ export function Register() {
                     color="primary"
                     className="w-full font-black text-lg py-7 rounded-2xl shadow-xl shadow-primary/20"
                 >
-                    Create account
+                    {t('auth.createAccount')}
                 </Button>
             </form>
             <div className="pt-6 border-t border-white/20 dark:border-neutral-800/20 mt-6">
                 <p className="text-center text-sm font-medium text-neutral-500">
-                    Already have an account?{' '}
-                    <Link to="/login" className="font-black text-primary hover:underline">Sign in</Link>
+                    {t('auth.hasAccount')}{' '}
+                    <Link to="/login" className="font-black text-primary hover:underline">{t('auth.signIn')}</Link>
                 </p>
             </div>
         </AuthLayout>

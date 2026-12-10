@@ -24,7 +24,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useGoals, useGoalMutations } from '@/features/goals/hooks';
 import { useWallets } from '@/features/wallets/hooks';
 import { useTransactionMutations } from '@/features/transactions/hooks';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, GlassCard, DatePicker as CustomDatePicker } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, GlassCard, PageHeader, DatePicker as CustomDatePicker } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { parseMoneyInput } from '@/lib/money';
@@ -76,7 +76,7 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
 
     return (
         <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Goal' : 'New Goal'}>
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroInput 
                     label="Goal Name"
                     placeholder="e.g. Emergency Fund" 
@@ -165,7 +165,7 @@ function UpdateAmountModal({ open, onClose, goal }) {
     };
     return (
         <Modal open={open} onClose={onClose} title="Update Goal Progress" size="sm">
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroSelect
                     label="Mode"
                     selectedKeys={[mode]}
@@ -284,16 +284,16 @@ export function Goals() {
     }, [location.pathname, navigate, routePrefillGoal]);
 
     return (
-        <div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Goals</h1>
-                    <p className="text-neutral-500">Track your financial milestones</p>
-                </div>
-                <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
-                    New Goal
-                </Button>
-            </div>
+        <div className="space-y-8 animate-in fade-in duration-500">
+            <PageHeader
+                title="Goals"
+                subtitle="Track your financial milestones"
+                actions={
+                    <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
+                        New Goal
+                    </Button>
+                }
+            />
 
             {isLoading ? (
                 <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -396,11 +396,11 @@ export function Goals() {
                                     )}
                                 </div>
 
-                                <div className="flex gap-2 pt-2 border-t border-white/20 dark:border-neutral-800/20">
+                                <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/20 dark:border-neutral-800/20">
                                     <Button 
                                         variant="flat" 
                                         color="primary" 
-                                        className="flex-1 font-bold" 
+                                        className="col-span-2 font-bold" 
                                         size="sm"
                                         startContent={<ArrowPathIcon className="h-4 w-4" />}
                                         onClick={() => setUpdateModal(g)}
@@ -411,7 +411,7 @@ export function Goals() {
                                         <Button
                                             variant="light"
                                             size="sm"
-                                            className="font-bold"
+                                            className="font-bold w-full"
                                             onClick={() => navigate('/transactions', {
                                                 state: {
                                                     openTransaction: {
@@ -436,7 +436,7 @@ export function Goals() {
                                         <Button
                                             variant="light"
                                             size="sm"
-                                            className="font-bold"
+                                            className="font-bold w-full"
                                             onClick={() => setModal({ mode: 'edit', goal: g })}
                                         >
                                             Link Wallet
@@ -445,7 +445,7 @@ export function Goals() {
                                     <Button 
                                         variant="light" 
                                         size="sm"
-                                        className="font-bold text-neutral-400"
+                                        className="font-bold text-neutral-400 w-full"
                                         onClick={() => handleArchive(g)}
                                         isLoading={update.isPending}
                                     >

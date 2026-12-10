@@ -67,8 +67,14 @@ export type Transaction = {
     is_recurring: boolean | null;
     is_reviewed: boolean | null;
     is_debt: boolean | null;
+    linked_transaction_id: string | null;
     created_at: string | null;
     updated_at: string | null;
+};
+
+export type TransactionNet = Transaction & {
+    net_amount: number;
+    is_settlement: boolean;
 };
 
 export type TransactionSplit = {
@@ -131,13 +137,18 @@ export type Database = {
             categories: TableDefinition<Category, Omit<Category, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Category, 'id' | 'created_at' | 'updated_at' | 'icon' | 'color' | 'parent_id'>>, Partial<Category>>;
             contacts: TableDefinition<Contact, Omit<Contact, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Contact, 'id' | 'created_at' | 'updated_at' | 'email' | 'phone'>>, Partial<Contact>>;
             trips: TableDefinition<Trip, Omit<Trip, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Trip, 'id' | 'created_at' | 'updated_at' | 'destination'>>, Partial<Trip>>;
-            transactions: TableDefinition<Transaction, Omit<Transaction, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Transaction, 'id' | 'created_at' | 'updated_at' | 'wallet_id' | 'to_wallet_id' | 'category_id' | 'contact_id' | 'trip_id' | 'description' | 'recurrence_rule' | 'is_recurring' | 'is_reviewed' | 'is_debt'>>, Partial<Transaction>>;
+            transactions: TableDefinition<Transaction, Omit<Transaction, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Transaction, 'id' | 'created_at' | 'updated_at' | 'wallet_id' | 'to_wallet_id' | 'category_id' | 'contact_id' | 'trip_id' | 'description' | 'recurrence_rule' | 'is_recurring' | 'is_reviewed' | 'is_debt' | 'linked_transaction_id'>>, Partial<Transaction>>;
             transaction_splits: TableDefinition<TransactionSplit, Omit<TransactionSplit, 'id' | 'created_at'> & Partial<Pick<TransactionSplit, 'id' | 'created_at' | 'category_id' | 'note'>>, Partial<TransactionSplit>>;
             budgets: TableDefinition<Budget, Omit<Budget, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Budget, 'id' | 'created_at' | 'updated_at' | 'rollover'>>, Partial<Budget>>;
             goals: TableDefinition<Goal, Omit<Goal, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Goal, 'id' | 'created_at' | 'updated_at' | 'wallet_id' | 'deadline' | 'current_amount' | 'status'>>, Partial<Goal>>;
             app_data: TableDefinition<AppData, Omit<AppData, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<AppData, 'id' | 'created_at' | 'updated_at' | 'user_id'>>, Partial<AppData>>;
         };
-        Views: Record<string, never>;
+        Views: {
+            transactions_net: {
+                Row: TransactionNet;
+                Relationships: [];
+            };
+        };
         Functions: Record<string, never>;
         Enums: Record<string, never>;
         CompositeTypes: Record<string, never>;

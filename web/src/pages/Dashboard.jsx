@@ -1,12 +1,13 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { motion as Motion } from 'framer-motion';
 import { useDashboardKPIs, useBudgetHealth, useTopCategories } from '@/features/dashboard/hooks';
+import { summarizeOverallBudget } from '@/features/dashboard/money';
 import { useCalculatedWallets } from '@/features/wallets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useTransactions } from '@/features/transactions/hooks';
 import { TRANSACTION_SORT_MODES, sortTransactionsForDisplay } from '@/features/transactions/sort';
 import { useFormatAmount } from '@/hooks/useTranslation';
-import { AmountDisplay, CategoryBadge, EmptyState, GlassCard, Modal, TableSkeleton } from '@/components/ui';
+import { AmountDisplay, CardTitle, CategoryBadge, EmptyState, GlassCard, Modal, PageHeader, TableSkeleton } from '@/components/ui';
 import { Progress as HeroProgress } from '@heroui/progress';
 import { Skeleton } from '@heroui/skeleton';
 import { Select, SelectItem } from '@heroui/select';
@@ -104,14 +105,6 @@ function BudgetHealthModal({
         return rows;
     }, [budgetHealth, sortMode]);
 
-    useEffect(() => {
-        if (!open) return;
-        setSelectedBudgetId((current) => {
-            if (current && sortedBudgets.some((budget) => budget.id === current)) return current;
-            return sortedBudgets[0]?.id || null;
-        });
-    }, [open, sortedBudgets]);
-
     const selectedBudget = useMemo(
         () => sortedBudgets.find((budget) => budget.id === selectedBudgetId) || sortedBudgets[0] || null,
         [selectedBudgetId, sortedBudgets],
@@ -132,15 +125,14 @@ function BudgetHealthModal({
         sortDate: TRANSACTION_SORT_MODES.NEWEST,
     });
 
-    const transactions = transactionPage?.data || [];
     const txRows = useMemo(
-        () => sortTransactionsForDisplay(transactions, TRANSACTION_SORT_MODES.NEWEST),
-        [transactions],
+        () => sortTransactionsForDisplay(transactionPage?.data || [], TRANSACTION_SORT_MODES.NEWEST),
+        [transactionPage],
     );
     const selectedLabel = selectedBudget?.category?.name || 'Selected category';
 
     return (
-        <Modal open={open} onClose={onClose} title="Budget Health Explorer" size="lg">
+        <Modal open={open} onClose={onClose} title="Budget Health Explorer" size="5xl">
             <div className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <Select
@@ -188,8 +180,8 @@ function BudgetHealthModal({
                     </Select>
                 </div>
 
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
-                    <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)] xl:items-start">
+                    <div className="space-y-3 min-w-0">
                         <div className="flex items-center justify-between">
                             <div>
                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-neutral-400">Budget list</p>
@@ -261,7 +253,7 @@ function BudgetHealthModal({
                         )}
                     </div>
 
-                    <div className="space-y-4">
+                    <div className="space-y-4 min-w-0">
                         <div className="flex flex-col gap-3 rounded-[1.75rem] border border-neutral-200 bg-white/60 p-4 dark:border-neutral-800 dark:bg-white/[0.03] sm:flex-row sm:items-start sm:justify-between">
                             <div>
                                 <p className="text-xs font-black uppercase tracking-[0.2em] text-neutral-400">Selected budget</p>
@@ -398,6 +390,10 @@ export function Dashboard() {
     }, [walletsRaw]);
 
     const fmtMasked = (amount) => (hideBalances ? '***' : fmt(amount));
+    const overallBudget = useMemo(
+        () => summarizeOverallBudget(budgetHealth || [], dashYear, dashMonth, todayParts),
+        [budgetHealth, dashYear, dashMonth, todayParts],
+    );
     const toggleBalanceVisibility = () => setHideBalances(!hideBalances);
 
     const months = Array.from({ length: 12 }, (_, i) => {
@@ -420,15 +416,14 @@ export function Dashboard() {
     };
 
     return (
-        <Motion.div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500" variants={containerVariants} initial="hidden" animate="show">
+        <Motion.div className="space-y-8 animate-in fade-in duration-500" variants={containerVariants} initial="hidden" animate="show">
             {/* Header & Filters */}
-            <Motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Overview</h1>
-                    <p className="text-neutral-500">Your financial snapshot for this month</p>
-                </div>
-
-                <div className="flex items-center gap-3">
+            <Motion.div variants={itemVariants}>
+                <PageHeader
+                    title="Overview"
+                    subtitle="Your financial snapshot for this month"
+                    actions={
+                        <>
                     <Button
                         isIconOnly
                         aria-label={hideBalances ? 'Show amounts' : 'Hide amounts'}
@@ -460,7 +455,9 @@ export function Dashboard() {
                             </SelectItem>
                         ))}
                     </Select>
-                </div>
+                        </>
+                    }
+                />
             </Motion.div>
 
             {/* KPI Cards */}
@@ -477,7 +474,7 @@ export function Dashboard() {
                         {kpiLoading ? (
                             <Skeleton className="h-10 w-3/4 rounded-xl" />
                         ) : (
-                            <p className="text-3xl font-black tabular-nums text-neutral-900 dark:text-white tracking-tight leading-none">{fmtMasked(kpis?.totalBalance || 0)}</p>
+                            <p className="text-2xl 2xl:text-3xl whitespace-nowrap font-black tabular-nums text-neutral-900 dark:text-white tracking-tight leading-none">{fmtMasked(kpis?.totalBalance || 0)}</p>
                         )}
                     </div>
                 </GlassCard>
@@ -494,7 +491,7 @@ export function Dashboard() {
                         {kpiLoading ? (
                             <Skeleton className="h-10 w-3/4 rounded-xl" />
                         ) : (
-                            <p className="text-3xl font-black tabular-nums text-success tracking-tight leading-none">+{fmtMasked(kpis?.monthlyIncome || 0)}</p>
+                            <p className="text-2xl 2xl:text-3xl whitespace-nowrap font-black tabular-nums text-success tracking-tight leading-none">+{fmtMasked(kpis?.monthlyIncome || 0)}</p>
                         )}
                     </div>
                 </GlassCard>
@@ -511,7 +508,7 @@ export function Dashboard() {
                         {kpiLoading ? (
                             <Skeleton className="h-10 w-3/4 rounded-xl" />
                         ) : (
-                            <p className="text-3xl font-black tabular-nums text-danger tracking-tight leading-none">-{fmtMasked(kpis?.monthlyExpenses || 0)}</p>
+                            <p className="text-2xl 2xl:text-3xl whitespace-nowrap font-black tabular-nums text-danger tracking-tight leading-none">-{fmtMasked(kpis?.monthlyExpenses || 0)}</p>
                         )}
                     </div>
                 </GlassCard>
@@ -529,7 +526,7 @@ export function Dashboard() {
                             <Skeleton className="h-10 w-3/4 rounded-xl" />
                         ) : (
                             <div className="flex items-end justify-between">
-                                <p className="text-3xl font-black tabular-nums text-neutral-900 dark:text-white tracking-tight leading-none">{(kpis?.savingsRate || 0).toFixed(1)}%</p>
+                                <p className="text-2xl 2xl:text-3xl whitespace-nowrap font-black tabular-nums text-neutral-900 dark:text-white tracking-tight leading-none">{(kpis?.savingsRate || 0).toFixed(1)}%</p>
                                 {typeof kpis?.deltas?.savingsRate === 'number' && (
                                     <Chip
                                         size="sm"
@@ -556,14 +553,62 @@ export function Dashboard() {
                 <GlassCard className="xl:col-span-2 !p-0 flex flex-col overflow-hidden">
                     <div className="p-6 border-b border-white/20 dark:border-neutral-800/20 flex items-center justify-between gap-3">
                         <div className="flex items-center gap-3">
-                            <div className="w-2 h-6 rounded-full bg-primary" />
-                            <h2 className="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Budget Health</h2>
+                            <CardTitle>Budget Health</CardTitle>
                         </div>
                         <Button variant="flat" className="font-bold" onPress={() => setBudgetHealthOpen(true)}>
                             View All
                         </Button>
                     </div>
                     <div className="px-6 pb-6 pt-4 space-y-6">
+                        {!bhLoading && budgetHealth && budgetHealth.length > 0 && (
+                            <div className="rounded-[1.5rem] border border-neutral-200/60 dark:border-white/10 bg-neutral-50/60 dark:bg-white/[0.03] p-5">
+                                <div className="flex justify-between items-end mb-3 gap-4">
+                                    <div>
+                                        <span className="text-[10px] font-black text-neutral-400 uppercase tracking-widest block">
+                                            Overall Budget · {format(new Date(dashYear, dashMonth, 1), 'MMMM yyyy')}
+                                        </span>
+                                        <span className="font-black text-neutral-900 dark:text-white text-2xl tracking-tight tabular-nums block mt-1">
+                                            {overallBudget.percentage.toFixed(0)}% Used
+                                        </span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className="font-black text-neutral-900 dark:text-white tabular-nums">{fmtMasked(overallBudget.totalSpent)}</span>
+                                        <span className="text-xs font-bold text-neutral-400 mx-2">/</span>
+                                        <span className="text-xs font-bold text-neutral-500">{fmtMasked(overallBudget.totalBudget)}</span>
+                                    </div>
+                                </div>
+                                <div className="relative">
+                                    <HeroProgress
+                                        size="lg"
+                                        value={Math.min(overallBudget.percentage, 100)}
+                                        color={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'primary'}
+                                        aria-label="Overall budget progress"
+                                        className="shadow-sm"
+                                    />
+                                    {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 && (
+                                        <div
+                                            className="absolute top-[-4px] bottom-[-4px] w-0.5 rounded-full bg-neutral-900/70 dark:bg-white/70"
+                                            style={{ left: `${overallBudget.elapsedPercentage}%` }}
+                                            title={`${overallBudget.elapsedPercentage.toFixed(0)}% of the month has passed`}
+                                        />
+                                    )}
+                                </div>
+                                <div className="flex justify-between mt-3 text-xs font-bold">
+                                    <span className={overallBudget.isOver ? 'text-danger' : 'text-neutral-500'}>
+                                        {overallBudget.isOver
+                                            ? `Over budget by ${fmtMasked(Math.abs(overallBudget.remaining))}`
+                                            : `${fmtMasked(overallBudget.remaining)} left`}
+                                    </span>
+                                    {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 ? (
+                                        <span className={overallBudget.isAheadOfPace ? 'text-warning' : 'text-success'}>
+                                            {overallBudget.isAheadOfPace ? 'Spending faster than the month' : 'On pace'} · {overallBudget.elapsedPercentage.toFixed(0)}% of month passed
+                                        </span>
+                                    ) : (
+                                        <span className="text-neutral-400">{overallBudget.elapsedPercentage >= 100 ? 'Month closed' : 'Upcoming month'}</span>
+                                    )}
+                                </div>
+                            </div>
+                        )}
                         {bhLoading ? (
                             <div className="space-y-6">
                                 {Array(3)
@@ -626,7 +671,7 @@ export function Dashboard() {
                     {/* Top Expenses */}
                     <GlassCard className="!p-0 flex flex-col h-fit overflow-hidden">
                         <div className="p-6 border-b border-white/20 dark:border-neutral-800/20 flex items-center justify-between">
-                            <h2 className="text-xl font-black text-neutral-900 dark:text-white tracking-tight">Top Expenses</h2>
+                            <CardTitle size="md">Top Expenses</CardTitle>
                             <Select className="w-28" selectedKeys={[topCatLimit]} onSelectionChange={(keys) => setTopCatLimit(Array.from(keys)[0])} variant="flat" size="sm">
                                 <SelectItem key="5" textValue="Top 5">
                                     Top 5
@@ -674,7 +719,7 @@ export function Dashboard() {
                     {/* Wallets Summary */}
                     <GlassCard className="!p-0 flex flex-col h-fit overflow-hidden">
                         <div className="p-6 border-b border-white/20 dark:border-neutral-800/20">
-                            <h2 className="text-xl font-black text-neutral-900 dark:text-white tracking-tight">Your Wallets</h2>
+                            <CardTitle size="md">Your Wallets</CardTitle>
                         </div>
                         <div className="px-6 pb-6 pt-4 space-y-4">
                             {accLoading ? (

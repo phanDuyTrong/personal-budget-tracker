@@ -21,7 +21,7 @@ import { Chip } from "@heroui/chip";
 import { useBudgets, useBudgetMutations } from '@/features/budgets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker , GlassCard } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, GlassCard, PageHeader } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
@@ -70,7 +70,7 @@ function BudgetModal({ open, onClose, budget }) {
 
     return (
         <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Budget' : 'New Budget'}>
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+            <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroSelect 
                     label="Category"
                     placeholder="Select category"
@@ -149,7 +149,8 @@ export function Budgets() {
     const budgetSummary = useMemo(() => {
         const totalBudget = sortedBudgets.reduce((sum, budget) => sum + Number(budget.amount || 0), 0);
         const totalSpent = sortedBudgets.reduce((sum, budget) => sum + Number(budget.spent || 0), 0);
-        const totalRemaining = Math.max(totalBudget - totalSpent, 0);
+        // Negative means the month is over budget; show it instead of clamping to 0.
+        const totalRemaining = totalBudget - totalSpent;
         const totalPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
 
         return {
@@ -190,13 +191,12 @@ export function Budgets() {
     };
 
     return (
-        <div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Budgets</h1>
-                    <p className="text-neutral-500">Track and manage your spending limits</p>
-                </div>
-                <div className="flex items-center gap-3">
+        <div className="space-y-8 animate-in fade-in duration-500">
+            <PageHeader
+                title="Budgets"
+                subtitle="Track and manage your spending limits"
+                actions={
+                    <>
                     <div className="flex gap-2">
                         <HeroSelect 
                             className="w-32" 
@@ -226,7 +226,7 @@ export function Budgets() {
                         onSelectionChange={setViewMode} 
                         variant="flat"
                         size="md"
-                        classNames={{ cursor: "dark:!bg-neutral-800" }}
+                        classNames={{ cursor: "dark:!bg-neutral-800", tabContent: "group-data-[selected=true]:text-primary group-data-[selected=true]:font-bold" }}
                     >
                         <Tab key="grid" title={<Squares2X2Icon className="h-5 w-5" />} />
                         <Tab key="table" title={<ListBulletIcon className="h-5 w-5" />} />
@@ -235,8 +235,9 @@ export function Budgets() {
                     <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
                         Add Budget
                     </Button>
-                </div>
-            </div>
+                    </>
+                }
+            />
 
             {!isLoading && sortedBudgets.length > 0 && (
                 <GlassCard className="px-5 py-4">
@@ -267,9 +268,11 @@ export function Budgets() {
                                 </p>
                             </div>
                             <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-500">Remaining</p>
-                                <p className="mt-2 text-lg font-black text-neutral-900 dark:text-white">
-                                    {fmt(budgetSummary.totalRemaining)}
+                                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-500">
+                                    {budgetSummary.totalRemaining < 0 ? 'Over budget' : 'Remaining'}
+                                </p>
+                                <p className={`mt-2 text-lg font-black ${budgetSummary.totalRemaining < 0 ? 'text-danger' : 'text-neutral-900 dark:text-white'}`}>
+                                    {fmt(Math.abs(budgetSummary.totalRemaining))}
                                 </p>
                             </div>
                         </div>
@@ -287,7 +290,7 @@ export function Budgets() {
                 <DragDropContext onDragEnd={handleDragEnd}>
                     <Droppable droppableId="budgets" direction="horizontal" isDropDisabled={false}>
                         {(provided) => (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" {...provided.droppableProps} ref={provided.innerRef}>
+                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6" {...provided.droppableProps} ref={provided.innerRef}>
                                 {sortedBudgets.map((b, index) => {
                                     const pct = Number(b.amount) > 0 ? Math.min(Math.round((b.spent / Number(b.amount)) * 100), 100) : 0;
                                     let statusColor = '#10b981'; // green
@@ -306,22 +309,22 @@ export function Budgets() {
                                                 >
                                                     <GlassCard className={`relative space-y-6 group ${snapshot.isDragging ? 'shadow-2xl scale-105 rotate-1 ring-4 ring-primary/20' : ''}`}>
                                                         <div className="flex items-start justify-between">
-                                                            <div className="flex items-center gap-2">
+                                                            <div className="flex min-w-0 items-center gap-2">
                                                                 <div
                                                                     {...provided.dragHandleProps}
                                                                     className="cursor-grab rounded-full border border-black/5 bg-neutral-100/80 p-1 text-neutral-400 transition-colors hover:text-neutral-600 dark:border-white/10 dark:bg-neutral-900/80 dark:hover:text-neutral-200"
                                                                 >
                                                                     <EllipsisVerticalIcon className="h-5 w-5" />
                                                                 </div>
-                                                                <div>
-                                                                    <h3 className="font-black text-lg text-neutral-900 dark:text-white leading-tight tracking-tight">{b.category?.name}</h3>
+                                                                <div className="min-w-0">
+                                                                    <h3 className="font-black text-lg text-neutral-900 dark:text-white leading-tight tracking-tight line-clamp-2">{b.category?.name}</h3>
                                                                     <div className="flex items-center gap-2 mt-1">
                                                                         <Chip size="xs" variant="flat" className="h-4 text-[9px] font-black uppercase">{b.period}</Chip>
                                                                         {b.rollover && <Chip size="xs" color="primary" variant="solid" className="h-4 text-[9px] font-black">ROLLOVER</Chip>}
                                                                     </div>
                                                                 </div>
                                                             </div>
-                                                            <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
+                                                            <div className="absolute right-3 top-3 z-10 flex gap-0.5 rounded-xl bg-white/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 dark:bg-neutral-900/90">
                                                                 <Button isIconOnly size="sm" variant="light" onClick={() => setModal(b)}>
                                                                     <PencilIcon className="h-4 w-4 text-neutral-400" />
                                                                 </Button>
