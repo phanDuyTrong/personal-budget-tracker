@@ -36,7 +36,7 @@ export function ToastProvider({ children }) {
                 role="region"
                 aria-label="Notifications"
                 aria-live="polite"
-                className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 z-[100] sm:w-full sm:max-w-sm space-y-3 pointer-events-none"
+                className="pointer-events-none fixed bottom-[calc(5.5rem+env(safe-area-inset-bottom))] left-4 right-4 z-[100] space-y-2 sm:bottom-6 sm:left-auto sm:right-6 sm:w-full sm:max-w-sm"
             >
                 {toasts.map((toast) => {
                     const { bg, color } = iconColorMap[toast.type] || iconColorMap.info;
@@ -44,12 +44,12 @@ export function ToastProvider({ children }) {
                         <div
                             key={toast.id}
                             role={toast.type === 'error' ? 'alert' : 'status'}
-                            className="pointer-events-auto flex items-center gap-4 rounded-3xl p-4 shadow-2xl glass-modal backdrop-blur-2xl animate-in slide-in-from-right-full duration-300"
+                            className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-border bg-popover p-3 pr-3.5 shadow-xl"
                         >
-                            <div style={{ background: bg, color }} className="p-2 rounded-xl shrink-0">
+                            <div style={{ background: bg, color }} className="shrink-0 rounded-full p-2">
                                 {icons[toast.type]}
                             </div>
-                            <span className="flex-1 text-sm font-bold tracking-tight text-foreground">
+                            <span className="flex-1 text-sm font-medium text-foreground">
                                 {toast.message}
                             </span>
                             {toast.actionLabel && (
@@ -58,7 +58,7 @@ export function ToastProvider({ children }) {
                                         toast.onAction?.();
                                         remove(toast.id);
                                     }}
-                                    className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary dark:bg-white dark:text-neutral-950"
+                                    className="shrink-0 rounded-full bg-foreground px-3 py-1.5 text-xs font-medium text-background transition-opacity hover:opacity-85"
                                 >
                                     {toast.actionLabel}
                                 </button>
@@ -66,7 +66,7 @@ export function ToastProvider({ children }) {
                             <button
                                 onClick={() => remove(toast.id)}
                                 aria-label="Dismiss notification"
-                                className="shrink-0 text-muted-foreground transition-colors hover:text-neutral-600 dark:hover:text-neutral-200"
+                                className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
                             >
                                 <XMarkIcon className="h-5 w-5" />
                             </button>

@@ -22,6 +22,7 @@ import {
     MoonIcon,
     ArrowRightOnRectangleIcon,
     PlusIcon,
+    UsersIcon,
 } from '@heroicons/react/24/outline';
 
 const navItems = [
@@ -32,6 +33,7 @@ const navItems = [
     { name: 'budgets', path: '/budgets', icon: ChartBarIcon },
     { name: 'goals', path: '/goals', icon: TrophyIcon },
     { name: 'debts', path: '/debts', icon: ExclamationTriangleIcon },
+    { name: 'contacts', path: '/contacts', icon: UsersIcon },
     { name: 'travel', path: '/travel', icon: GlobeHero },
     { name: 'settings', path: '/settings', icon: Cog6ToothIcon },
 ];

@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { useSettingsStore, applyTheme, applyAccentColor } from '@/stores/settingsStore';
 import { ErrorBoundary } from '@/components/ui';
 import { ToastProvider } from '@/components/ui/Toast';
+import { QueryErrorToaster } from '@/components/ui/QueryErrorToaster';
 import { supabase } from '@/lib/supabase';
 import { devMockSession, devMockUser, isDevMockAuthEnabled, useAuthStore } from '@/stores/authStore';
 import { invalidateFinanceQueries, resetFinanceQueries } from '@/lib/queryInvalidation';
@@ -31,6 +32,7 @@ const Budgets = lazy(() => import('@/pages/Budgets').then(m => ({ default: m.Bud
 const Goals = lazy(() => import('@/pages/Goals').then(m => ({ default: m.Goals })));
 const Debts = lazy(() => import('@/pages/Debts').then(m => ({ default: m.Debts })));
 const TravelTracker = lazy(() => import('@/pages/TravelTracker').then(m => ({ default: m.TravelTracker })));
+const Contacts = lazy(() => import('@/pages/Contacts').then(m => ({ default: m.Contacts })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
 
 // Loading component
@@ -147,6 +149,7 @@ export default function App() {
         <QueryClientProvider client={queryClient}>
                 <ToastProvider>
                     <ThemeInitializer />
+                    <QueryErrorToaster />
                     <BrowserRouter>
                         <AuthInitializer />
                         <RealtimeFinanceSync />
@@ -170,6 +173,7 @@ export default function App() {
                                         <Route path="budgets" element={<Budgets />} />
                                         <Route path="goals" element={<Goals />} />
                                         <Route path="debts" element={<Debts />} />
+                                        <Route path="contacts" element={<Contacts />} />
                                         <Route path="travel" element={<TravelTracker />} />
                                         <Route path="settings" element={<Settings />} />
                                     </Route>
