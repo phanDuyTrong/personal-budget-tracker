@@ -5,12 +5,13 @@ const TRANSACTION_BATCH_SIZE = 1000;
 export async function fetchAllTransactions<T = any>(
     select: string,
     configure?: (query: any) => any,
+    table: 'transactions' | 'transactions_net' = 'transactions',
 ): Promise<T[]> {
     const rows: T[] = [];
     let from = 0;
 
     while (true) {
-        let query = supabase.from('transactions').select(select);
+        let query = supabase.from(table).select(select);
 
         if (configure) {
             query = configure(query);

@@ -1,160 +1,199 @@
-import React, { useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { useTrend } from '@/features/dashboard/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { useFormatAmount } from '@/hooks/useTranslation';
-import { Skeleton } from '@/components/ui';
-import { 
-    ResponsiveContainer, ComposedChart, Area, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend 
-} from 'recharts';
-import { Tabs, Tab } from "@heroui/tabs";
+import { Panel, Skeleton, Tile } from '@/components/ui';
+import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
+import { Select, SelectItem } from "@/components/ui/compat";
+import { ArrowDownLeftIcon, ArrowUpRightIcon } from '@heroicons/react/24/outline';
 
-const CustomTooltip = ({ active, payload, label, fmtMasked }) => {
-    if (active && payload && payload.length) {
-        return (
-            <div className="glass-modal backdrop-blur-2xl p-6 rounded-[1.5rem] shadow-2xl min-w-[220px]">
-                <p className="font-black mb-4 text-neutral-900 dark:text-white border-b border-white/10 dark:border-neutral-800/20 pb-3 tracking-tight">{label}</p>
-                <div className="space-y-3">
-                    {payload.map((entry, index) => (
-                        <div key={index} className="flex justify-between items-center text-xs">
-                            <div className="flex items-center gap-2">
-                                <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: entry.color }} />
-                                <span className="text-neutral-500 font-bold uppercase tracking-widest text-[10px]">
-                                    {entry.name}
-                                </span>
-                            </div>
-                            <span className="font-black tabular-nums text-neutral-900 dark:text-white">
-                                {fmtMasked(entry.value)}
-                            </span>
-                        </div>
-                    ))}
-                </div>
-            </div>
-        );
-    }
-    return null;
+// Design tokens from index.css; --chart-1 follows the user's accent color.
+// Expense is the series people watch, so it gets the accent; income sits
+// behind it in the warm neutral.
+const COLORS = {
+    netWorth: 'var(--foreground)',
+    income: 'var(--primary-3)',
+    expense: 'var(--chart-1)',
+    positive: 'var(--success)',
+    negative: 'var(--destructive)',
 };
 
-export function TrendChart() {
-    const [period, setPeriod] = useState('month'); // week | month | year
+const CHART_MARGIN = { top: 8, right: 0, left: 0, bottom: 0 };
+
+const PERIODS = [
+    { id: 'day', label: 'Daily' },
+    { id: 'week', label: 'Weekly' },
+    { id: 'month', label: 'Monthly' },
+    { id: 'year', label: 'Yearly' },
+];
+
+const PERIOD_NOUN = { day: 'day', week: 'week', month: 'month', year: 'year' };
+
+const ChartTooltip = ({ active, payload, label, fmtMasked }) => {
+    if (!active || !payload || payload.length === 0) return null;
+    const point = payload[0].payload;
+    const net = point.income - point.expense;
+    const rows = [
+        { name: 'Net Worth', color: COLORS.netWorth, value: point.netWorth },
+        { name: 'Income', color: COLORS.income, value: point.income },
+        { name: 'Expense', color: COLORS.expense, value: point.expense },
+        { name: 'Net Cash Flow', color: net >= 0 ? COLORS.positive : COLORS.negative, value: net },
+    ];
+    return (
+        <div className="rounded-2xl border border-border bg-popover text-popover-foreground p-4 shadow-xl min-w-[220px]">
+            <p className="font-semibold mb-1">{label}</p>
+            {point.isCurrent && (
+                <p className="text-xs font-medium text-warning mb-3">In progress</p>
+            )}
+            <div className="space-y-2 border-t border-border pt-3">
+                {rows.map((row) => (
+                    <div key={row.name} className="flex justify-between items-center text-xs gap-6">
+                        <div className="flex items-center gap-2">
+                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: row.color }} />
+                            <span className="text-muted-foreground">{row.name}</span>
+                        </div>
+                        <span className="font-semibold tabular-nums">{fmtMasked(row.value)}</span>
+                    </div>
+                ))}
+            </div>
+        </div>
+    );
+};
+
+// Round the cash-flow axis to a clean step (1/1.5/2/2.5/3/4/5 x 10^n) so ticks read
+// 0, 10m, 20m, 30m instead of 0, 13.2m, 26.4m, 39.6m.
+function niceStep(max, divisions) {
+    const raw = max / divisions;
+    const magnitude = 10 ** Math.floor(Math.log10(raw));
+    const normalized = raw / magnitude;
+    const factor = [1, 1.5, 2, 2.5, 3, 4, 5, 10].find((f) => normalized <= f) ?? 10;
+    return factor * magnitude;
+}
+
+export function TrendChart({ className = '' }) {
+    const gid = 'trend' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    const [period, setPeriod] = useState('month');
     const { data: trendData, isLoading } = useTrend(period);
     const { hideBalances } = useSettingsStore();
     const fmt = useFormatAmount();
-    
-    const fmtMasked = (amount) => hideBalances ? '***' : fmt(amount);
+
+    const fmtMasked = (amount) => (hideBalances ? '***' : fmt(amount));
     const fmtAxis = (value) => {
-        if (hideBalances) return '***';
-        if (value >= 1000000) return `${(value / 1000000).toFixed(1)}m`;
-        if (value >= 1000) return `${(value / 1000).toFixed(1)}k`;
-        return value;
+        if (hideBalances) return '';
+        const abs = Math.abs(value);
+        if (abs >= 1e9) return `${+(abs / 1e9).toFixed(1)}b`;
+        if (abs >= 1e6) return `${+(abs / 1e6).toFixed(1)}m`;
+        if (abs >= 1e3) return `${+(abs / 1e3).toFixed(0)}k`;
+        return `${value}`;
     };
 
-    const periods = [
-        { id: 'day', label: 'Daily' },
-        { id: 'week', label: 'Weekly' },
-        { id: 'month', label: 'Monthly' },
-        { id: 'year', label: 'Yearly' }
-    ];
+    const totals = useMemo(() => (trendData || []).reduce(
+        (acc, d) => ({ income: acc.income + d.income, expense: acc.expense + d.expense }),
+        { income: 0, expense: 0 },
+    ), [trendData]);
+
+    const yTicks = useMemo(() => {
+        if (!trendData || trendData.length === 0) return undefined;
+        const max = Math.max(...trendData.flatMap((d) => [d.income, d.expense]), 1);
+        const step = niceStep(max, 3);
+        return [0, step, step * 2, step * 3];
+    }, [trendData]);
+
+    const noun = PERIOD_NOUN[period];
 
     return (
-        <div className="flex flex-col glass-card w-full rounded-[2.5rem] backdrop-blur-xl shadow-sm overflow-hidden">
-            <div className="p-8 w-full text-left">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 mb-8">
-                    <div>
-                        <h2 className="text-2xl font-black text-neutral-900 dark:text-white tracking-tight flex items-center gap-3">
-                            <span className="w-2 h-6 rounded-full bg-primary inline-block"></span>
-                            Cash Flow & Net Worth
-                        </h2>
-                        <p className="text-sm font-medium text-neutral-500 mt-1">Track your income, expenses, and overall balance over time</p>
-                    </div>
-                    
-                    <Tabs
-                        selectedKey={period}
-                        onSelectionChange={setPeriod}
-                        variant="flat"
-                        size="md"
-                        color="primary"
-                        classNames={{ cursor: "dark:!bg-neutral-800" }}
-                    >
-                        {periods.map(p => (
-                            <Tab key={p.id} title={p.label} />
-                        ))}
-                    </Tabs>
+        <Panel
+            className={className}
+            title="Summary"
+            subtitle="Money in and out over time"
+            actions={
+                <Select
+                    aria-label="Chart period"
+                    size="sm"
+                    className="w-32"
+                    triggerClassName="rounded-full border-transparent"
+                    selectedKeys={[period]}
+                    onSelectionChange={(keys) => setPeriod(Array.from(keys)[0])}
+                >
+                    {PERIODS.map((p) => (
+                        <SelectItem key={p.id} textValue={p.label}>{p.label}</SelectItem>
+                    ))}
+                </Select>
+            }
+        >
+            <Tile className="flex flex-1 flex-col">
+                <div className="grid grid-cols-2 gap-2">
+                    {[
+                        { label: 'Total income', value: totals.income, Icon: ArrowDownLeftIcon, tone: 'bg-success/10 text-success' },
+                        { label: 'Total spent', value: totals.expense, Icon: ArrowUpRightIcon, tone: 'bg-destructive/10 text-destructive' },
+                    ].map(({ label, value, Icon, tone }) => (
+                        <div key={label} className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted/60 p-3">
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}><Icon className="h-4 w-4" /></span>
+                            <div className="min-w-0">
+                                <p className="text-xs text-muted-foreground">{label}</p>
+                                <p className="truncate text-base font-semibold tabular-nums tracking-tight sm:text-xl" title={fmtMasked(value)}>{fmtMasked(value)}</p>
+                            </div>
+                        </div>
+                    ))}
                 </div>
 
-                <div className="h-[380px] w-full">
-                    {isLoading ? (
-                        <div className="w-full h-full flex flex-col justify-end pt-10">
-                            <Skeleton className="h-full w-full rounded-[2rem]" />
+                {isLoading ? (
+                    <Skeleton className="mt-5 h-[240px] w-full rounded-2xl" />
+                ) : !trendData || trendData.length === 0 ? (
+                    <div className="mt-5 flex h-[240px] items-center justify-center text-sm text-muted-foreground">
+                        Not enough data to draw a trend yet.
+                    </div>
+                ) : (
+                    <>
+                        <div className="mt-5 h-[240px] w-full">
+                            <ResponsiveContainer width="100%" height="100%">
+                                <BarChart data={trendData} margin={CHART_MARGIN} barGap={4} barCategoryGap="22%">
+                                    <defs>
+                                        <linearGradient id={`${gid}-in`} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" style={{ stopColor: 'var(--primary-2)' }} />
+                                            <stop offset="100%" style={{ stopColor: COLORS.income }} />
+                                        </linearGradient>
+                                        <linearGradient id={`${gid}-out`} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" style={{ stopColor: COLORS.expense }} />
+                                            <stop offset="100%" style={{ stopColor: `color-mix(in oklab, ${COLORS.expense} 62%, var(--card))` }} />
+                                        </linearGradient>
+                                    </defs>
+                                    <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
+                                    <XAxis
+                                        dataKey="label"
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                                        dy={6}
+                                        interval="preserveStartEnd"
+                                    />
+                                    <YAxis
+                                        width={40}
+                                        ticks={yTicks}
+                                        domain={yTicks ? [0, yTicks[3]] : undefined}
+                                        tickFormatter={fmtAxis}
+                                        axisLine={false}
+                                        tickLine={false}
+                                        tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
+                                    />
+                                    <Tooltip content={<ChartTooltip fmtMasked={fmtMasked} />} cursor={{ fill: 'var(--muted)', radius: 12 }} />
+                                    <Bar dataKey="income" name="Income" fill={`url(#${gid}-in)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
+                                        {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.6 : 1} />)}
+                                    </Bar>
+                                    <Bar dataKey="expense" name="Expense" fill={`url(#${gid}-out)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
+                                        {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.6 : 1} />)}
+                                    </Bar>
+                                </BarChart>
+                            </ResponsiveContainer>
                         </div>
-                    ) : (!trendData || trendData.length === 0) ? (
-                        <div className="w-full h-full flex flex-col items-center justify-center text-neutral-400 py-12">
-                            <div className="w-16 h-16 rounded-[1.5rem] bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center mb-4 opacity-20">
-                                <span className="text-2xl">📊</span>
-                            </div>
-                            <p className="font-bold uppercase tracking-widest text-[10px]">Not enough data to display trend</p>
+                        <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+                            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS.expense }} />Spent</span>
+                            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS.income }} />Income</span>
+                            {trendData.some((d) => d.isCurrent) && <span className="ml-auto">Faded bars: this {noun}, still in progress</span>}
                         </div>
-                    ) : (
-                        <ResponsiveContainer width="100%" height="100%">
-                            <ComposedChart data={trendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                                <defs>
-                                    <linearGradient id="colorNetWorth" x1="0" y1="0" x2="0" y2="1">
-                                        <stop offset="5%" stopColor="var(--color-primary)" stopOpacity={0.3} />
-                                        <stop offset="95%" stopColor="var(--color-primary)" stopOpacity={0} />
-                                    </linearGradient>
-                                </defs>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-neutral-100 dark:text-neutral-800/40" />
-                                <XAxis 
-                                    dataKey="label" 
-                                    axisLine={false} 
-                                    tickLine={false} 
-                                    tick={{ fontSize: 10, fontWeight: 700, fill: 'currentColor' }} 
-                                    className="text-neutral-400 uppercase tracking-widest"
-                                    dy={15}
-                                />
-                                <YAxis 
-                                    yAxisId="left"
-                                    axisLine={false} 
-                                    tickLine={false} 
-                                    tick={{ fontSize: 10, fontWeight: 700, fill: 'currentColor' }}
-                                    tickFormatter={fmtAxis}
-                                    className="text-neutral-400"
-                                    dx={-10}
-                                />
-                                <YAxis 
-                                    yAxisId="right"
-                                    orientation="right"
-                                    axisLine={false} 
-                                    tickLine={false} 
-                                    tick={{ fontSize: 10, fontWeight: 700, fill: 'currentColor' }}
-                                    tickFormatter={fmtAxis}
-                                    className="text-neutral-400"
-                                    dx={10}
-                                />
-                                <Tooltip content={<CustomTooltip fmtMasked={fmtMasked} />} cursor={{ fill: 'rgba(0,0,0,0.02)', radius: 8 }} />
-                                <Legend 
-                                    verticalAlign="bottom" 
-                                    height={36} 
-                                    iconType="circle"
-                                    wrapperStyle={{ paddingTop: '30px', fontSize: '10px', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.1em' }} 
-                                />
-                                
-                                <Bar yAxisId="left" dataKey="income" name="Income" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                                <Bar yAxisId="left" dataKey="expense" name="Expense" fill="#ef4444" radius={[6, 6, 0, 0]} maxBarSize={32} />
-                                <Area 
-                                    yAxisId="right"
-                                    type="monotone" 
-                                    dataKey="netWorth" 
-                                    name="Net Worth" 
-                                    stroke="var(--color-primary)" 
-                                    strokeWidth={4}
-                                    fill="url(#colorNetWorth)" 
-                                    activeDot={{ r: 8, strokeWidth: 0, fill: 'var(--color-primary)' }}
-                                />
-                            </ComposedChart>
-                        </ResponsiveContainer>
-                    )}
-                </div>
-            </div>
-        </div>
+                    </>
+                )}
+            </Tile>
+        </Panel>
     );
 }

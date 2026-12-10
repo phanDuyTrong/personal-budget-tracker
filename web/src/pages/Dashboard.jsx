@@ -1,30 +1,27 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { motion as Motion } from 'framer-motion';
-import { useDashboardKPIs, useBudgetHealth, useTopCategories } from '@/features/dashboard/hooks';
+import { Progress } from "@/components/ui/compat";
+import React, { useState, useMemo } from 'react';
+import { useDashboardKPIs, useBudgetHealth, useTopCategories, useTrend } from '@/features/dashboard/hooks';
+import { summarizeOverallBudget } from '@/features/dashboard/money';
 import { useCalculatedWallets } from '@/features/wallets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useTransactions } from '@/features/transactions/hooks';
 import { TRANSACTION_SORT_MODES, sortTransactionsForDisplay } from '@/features/transactions/sort';
 import { useFormatAmount } from '@/hooks/useTranslation';
-import { AmountDisplay, CategoryBadge, EmptyState, GlassCard, Modal, TableSkeleton } from '@/components/ui';
-import { Progress as HeroProgress } from '@heroui/progress';
-import { Skeleton } from '@heroui/skeleton';
-import { Select, SelectItem } from '@heroui/select';
-import { Button } from '@heroui/button';
-import { Chip } from '@heroui/chip';
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from '@heroui/table';
+import { AmountDisplay, CategoryBadge, Delta, DynamicIcon, EmptyState, Modal, PageHeader, Panel, RingProgress, TableSkeleton, Tile } from '@/components/ui';
+import { Sparkline } from '@/components/ui/Sparkline';
+import { Skeleton } from "@/components/ui/compat";
+import { Select, SelectItem } from "@/components/ui/compat";
+import { Button } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
 import {
     WalletIcon,
-    ArrowTrendingUpIcon,
-    ArrowTrendingDownIcon,
     BanknotesIcon,
     ChartPieIcon,
-    CalendarIcon,
-    CreditCardIcon,
-    ArrowUpIcon,
-    ArrowDownIcon,
+    ArrowUpRightIcon,
+    ArrowDownLeftIcon,
     EyeIcon,
     EyeSlashIcon,
+    PlusIcon,
 } from '@heroicons/react/24/outline';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
@@ -33,24 +30,6 @@ import { TrendChart } from '@/components/dashboard/TrendChart';
 import { getMonthRangeByParts, getVietnamDateParts } from '@/lib/date';
 
 const PREDEFINED_WALLET_ORDER = ['Tài khoản', 'Tiền mặt', 'Tiết kiệm', 'Vàng', 'Chứng khoán', 'Crypto', 'Trading'];
-
-// Framer Motion Variants
-const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-        opacity: 1,
-        transition: { staggerChildren: 0.05 },
-    },
-};
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    show: {
-        opacity: 1,
-        y: 0,
-        transition: { type: 'spring', stiffness: 300, damping: 24 },
-    },
-};
 
 function collectCategoryAndDescendantIds(categories, selectedId) {
     if (!selectedId || selectedId === 'all') return [];
@@ -104,14 +83,6 @@ function BudgetHealthModal({
         return rows;
     }, [budgetHealth, sortMode]);
 
-    useEffect(() => {
-        if (!open) return;
-        setSelectedBudgetId((current) => {
-            if (current && sortedBudgets.some((budget) => budget.id === current)) return current;
-            return sortedBudgets[0]?.id || null;
-        });
-    }, [open, sortedBudgets]);
-
     const selectedBudget = useMemo(
         () => sortedBudgets.find((budget) => budget.id === selectedBudgetId) || sortedBudgets[0] || null,
         [selectedBudgetId, sortedBudgets],
@@ -132,15 +103,14 @@ function BudgetHealthModal({
         sortDate: TRANSACTION_SORT_MODES.NEWEST,
     });
 
-    const transactions = transactionPage?.data || [];
     const txRows = useMemo(
-        () => sortTransactionsForDisplay(transactions, TRANSACTION_SORT_MODES.NEWEST),
-        [transactions],
+        () => sortTransactionsForDisplay(transactionPage?.data || [], TRANSACTION_SORT_MODES.NEWEST),
+        [transactionPage],
     );
     const selectedLabel = selectedBudget?.category?.name || 'Selected category';
 
     return (
-        <Modal open={open} onClose={onClose} title="Budget Health Explorer" size="lg">
+        <Modal open={open} onClose={onClose} title="Budget Health Explorer" size="5xl">
             <div className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <Select
@@ -188,14 +158,14 @@ function BudgetHealthModal({
                     </Select>
                 </div>
 
-                <div className="grid grid-cols-1 gap-6 lg:grid-cols-[360px_1fr]">
-                    <div className="space-y-3">
+                <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,420px)_minmax(0,1fr)] xl:items-start">
+                    <div className="space-y-3 min-w-0">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-xs font-black uppercase tracking-[0.2em] text-neutral-400">Budget list</p>
-                                <p className="text-sm text-neutral-500">{format(new Date(year, month, 1), 'MMMM yyyy')}</p>
+                                <p className="text-sm font-medium text-foreground">Budget list</p>
+                                <p className="text-sm text-muted-foreground">{format(new Date(year, month, 1), 'MMMM yyyy')}</p>
                             </div>
-                            <Chip size="sm" variant="flat" className="font-black uppercase">
+                            <Chip size="sm" variant="flat">
                                 {sortedBudgets.length} items
                             </Chip>
                         </div>
@@ -211,48 +181,37 @@ function BudgetHealthModal({
                                 description="Pick a different month or year to inspect budget usage."
                             />
                         ) : (
-                            <div className="max-h-[60vh] space-y-3 overflow-auto pr-1">
+                            <div className="max-h-[60vh] space-y-2 overflow-auto p-1">
                                 {sortedBudgets.map((budget) => {
-                                    const percent = Math.min(Number(budget.percentage || 0), 100);
                                     const isSelected = budget.id === selectedBudgetId;
                                     return (
                                         <button
                                             key={budget.id}
                                             type="button"
                                             onClick={() => setSelectedBudgetId(budget.id)}
-                                            className={`w-full rounded-[1.5rem] border p-4 text-left transition ${
+                                            aria-pressed={isSelected}
+                                            className={`w-full rounded-2xl p-3 text-left ring-inset transition ${
                                                 isSelected
-                                                    ? 'border-primary bg-primary/5 shadow-sm'
-                                                    : 'border-neutral-200 bg-white/60 hover:border-primary/30 hover:bg-white dark:border-neutral-800 dark:bg-white/[0.03]'
+                                                    ? 'bg-card ring-2 ring-primary shadow-sm'
+                                                    : 'bg-muted ring-1 ring-transparent hover:ring-border'
                                             }`}
                                         >
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div>
-                                                    <p className="text-base font-black text-neutral-900 dark:text-white">
-                                                        {budget.category?.name || 'Unknown'}
-                                                    </p>
-                                                    <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">
-                                                        {Number(budget.percentage || 0).toFixed(0)}% utilized
+                                            <div className="flex items-center gap-3">
+                                                <RingProgress
+                                                    size={52}
+                                                    stroke={6}
+                                                    value={Number(budget.percentage || 0)}
+                                                    tone={budget.percentage > 90 ? 'danger' : budget.percentage > 75 ? 'warning' : 'success'}
+                                                    label={`${budget.category?.name} budget used`}
+                                                >
+                                                    <span className="text-[11px] font-semibold tabular-nums">{Number(budget.percentage || 0).toFixed(0)}%</span>
+                                                </RingProgress>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate font-medium text-foreground">{budget.category?.name || 'Unknown'}</p>
+                                                    <p className="truncate text-xs tabular-nums text-muted-foreground">
+                                                        <span className="font-medium text-foreground">{formatAmount(budget.spent)}</span> / {formatAmount(budget.amount)}
                                                     </p>
                                                 </div>
-                                                <div className="text-right">
-                                                    <p className="text-sm font-black tabular-nums text-neutral-900 dark:text-white">
-                                                        {formatAmount(budget.spent)}
-                                                    </p>
-                                                    <p className="text-xs font-bold text-neutral-400">/ {formatAmount(budget.amount)}</p>
-                                                </div>
-                                            </div>
-                                            <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
-                                                <div
-                                                    className={`h-full rounded-full ${
-                                                        budget.percentage > 90
-                                                            ? 'bg-danger'
-                                                            : budget.percentage > 75
-                                                                ? 'bg-warning'
-                                                                : 'bg-primary'
-                                                    }`}
-                                                    style={{ width: `${percent}%` }}
-                                                />
                                             </div>
                                         </button>
                                     );
@@ -261,18 +220,31 @@ function BudgetHealthModal({
                         )}
                     </div>
 
-                    <div className="space-y-4">
-                        <div className="flex flex-col gap-3 rounded-[1.75rem] border border-neutral-200 bg-white/60 p-4 dark:border-neutral-800 dark:bg-white/[0.03] sm:flex-row sm:items-start sm:justify-between">
+                    <div className="space-y-4 min-w-0">
+                        <div className="flex flex-col gap-3 rounded-3xl bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-center gap-4">
+                            {selectedBudget && (
+                                <RingProgress
+                                    size={76}
+                                    stroke={8}
+                                    value={Number(selectedBudget.percentage || 0)}
+                                    tone={selectedBudget.percentage > 90 ? 'danger' : selectedBudget.percentage > 75 ? 'warning' : 'success'}
+                                    label="Selected budget used"
+                                >
+                                    <span className="text-sm font-semibold tabular-nums">{Number(selectedBudget.percentage || 0).toFixed(0)}%</span>
+                                </RingProgress>
+                            )}
                             <div>
-                                <p className="text-xs font-black uppercase tracking-[0.2em] text-neutral-400">Selected budget</p>
-                                <h3 className="mt-1 text-2xl font-black tracking-tight text-neutral-900 dark:text-white">
+                                <p className="text-xs text-muted-foreground">Selected budget</p>
+                                <h3 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
                                     {selectedLabel}
                                 </h3>
-                                <p className="text-sm text-neutral-500">
+                                <p className="text-sm text-muted-foreground">
                                     {selectedBudget
                                         ? `${formatAmount(selectedBudget.spent)} spent of ${formatAmount(selectedBudget.amount)}`
                                         : 'Choose a budget to inspect its transactions.'}
                                 </p>
+                            </div>
                             </div>
                             {selectedBudget && (
                                 <Button
@@ -298,65 +270,116 @@ function BudgetHealthModal({
                                 description="There are no expense transactions for this category in the selected month."
                             />
                         ) : (
-                            <div className="overflow-x-auto rounded-[1.75rem] border border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-white/[0.03]">
-                                <Table removeWrapper aria-label="Budget health transactions" className="bg-transparent min-w-[900px]">
-                                    <TableHeader>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-black uppercase dark:bg-neutral-800/50">Date</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-black uppercase dark:bg-neutral-800/50">Wallet</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-black uppercase dark:bg-neutral-800/50">Amount</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-black uppercase dark:bg-neutral-800/50">Category</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-black uppercase dark:bg-neutral-800/50">Contact</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-black uppercase dark:bg-neutral-800/50">Description</TableColumn>
-                                    </TableHeader>
-                                    <TableBody items={txRows}>
-                                        {(tx) => (
-                                            <TableRow key={tx.id} className="border-b border-neutral-200 dark:border-neutral-800">
-                                                <TableCell className="py-4">
-                                                    <div className="flex flex-col">
-                                                        <span className="text-sm font-bold text-neutral-900 dark:text-white">
-                                                            {format(new Date(tx.date), 'MMM d, yyyy')}
-                                                        </span>
-                                                        <span className="text-xs text-neutral-500 capitalize">
-                                                            {format(new Date(tx.date), 'EEEE')}
-                                                        </span>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="py-4 text-sm font-bold text-neutral-700 dark:text-neutral-200">
-                                                    {tx.wallet?.name || '—'}
-                                                </TableCell>
-                                                <TableCell className="py-4">
-                                                    <AmountDisplay amount={Number(tx.amount)} type="expense" />
-                                                </TableCell>
-                                                <TableCell className="py-4">
-                                                    <Chip
-                                                        variant="flat"
-                                                        size="sm"
-                                                        style={{
-                                                            backgroundColor: (tx.category?.color || '#737373') + '20',
-                                                            color: tx.category?.color || '#737373',
-                                                        }}
-                                                    >
-                                                        {tx.category?.name || 'Uncategorized'}
-                                                    </Chip>
-                                                </TableCell>
-                                                <TableCell className="py-4 text-sm text-neutral-600 dark:text-neutral-300">
-                                                    {tx.contact?.name || '—'}
-                                                </TableCell>
-                                                <TableCell className="py-4">
-                                                    <p className="max-w-[220px] truncate text-sm text-neutral-500" title={tx.description}>
-                                                        {tx.description || '—'}
-                                                    </p>
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
+                            <div className="overflow-hidden rounded-3xl bg-card">
+                                <div className="flex items-center justify-between border-b border-border px-4 py-3 text-xs text-muted-foreground sm:px-5">
+                                    <span>{txRows.length} transaction{txRows.length === 1 ? '' : 's'}</span>
+                                    <span>Amount</span>
+                                </div>
+                                <ul className="max-h-[52vh] divide-y divide-border overflow-y-auto">
+                                    {txRows.map((tx) => (
+                                        <li key={tx.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
+                                            <div className="hidden w-20 shrink-0 sm:block">
+                                                <p className="text-sm font-medium tabular-nums">{format(new Date(tx.date), 'MMM d')}</p>
+                                                <p className="text-xs text-muted-foreground">{format(new Date(tx.date), 'EEE')}</p>
+                                            </div>
+                                            <span
+                                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                                                style={{ backgroundColor: (tx.category?.color || '#737373') + '1f', color: tx.category?.color || '#737373' }}
+                                            >
+                                                <DynamicIcon name={tx.category?.icon} className="h-4 w-4" />
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-sm font-medium" title={tx.description || undefined}>
+                                                    {tx.description || tx.category?.name || 'Transaction'}
+                                                </p>
+                                                <p className="truncate text-xs text-muted-foreground">
+                                                    <span className="sm:hidden">{format(new Date(tx.date), 'MMM d')} · </span>
+                                                    {[tx.wallet?.name, tx.contact?.name].filter(Boolean).join(' · ') || '—'}
+                                                </p>
+                                            </div>
+                                            <AmountDisplay amount={Number(tx.amount)} type="expense" className="shrink-0 text-sm" />
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
                         )}
                     </div>
                 </div>
             </div>
         </Modal>
+    );
+}
+
+function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color, fill, inverse = false, loading }) {
+    return (
+        <Tile inverse={inverse} className="flex min-w-0 flex-col gap-3">
+            <div className="flex items-center gap-2">
+                <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${inverse ? 'bg-white/10' : 'bg-primary-3 text-primary'}`}>
+                    <Icon className="h-4 w-4" />
+                </span>
+                <span className="text-sm font-medium">{label}</span>
+            </div>
+            <div className="min-w-0">
+                {typeof delta === 'number' ? <Delta value={delta} good={good} /> : <span className={`text-xs ${inverse ? 'text-white/60' : 'text-muted-foreground'}`}>All wallets</span>}
+                {loading ? (
+                    <Skeleton className="mt-1 h-7 w-3/4 rounded-lg" />
+                ) : (
+                    <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight" title={value}>{value}</p>
+                )}
+            </div>
+            <Sparkline data={trend} dataKey={dataKey} color={color} fill={fill} />
+        </Tile>
+    );
+}
+
+function MiniStat({ icon: Icon, label, value, note, loading }) {
+    return (
+        <div className="rounded-[22px] bg-panel p-4">
+            <div className="flex items-center gap-2">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary"><Icon className="h-4 w-4" /></span>
+                <span className="truncate text-sm font-medium">{label}</span>
+            </div>
+            <div className="mt-3">{note}</div>
+            {loading ? <Skeleton className="mt-1 h-7 w-2/3 rounded-lg" /> : <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight">{value}</p>}
+        </div>
+    );
+}
+
+// Net worth hero: its own card with a gradient derived from the chosen accent.
+function NetWorthCard({ value, walletCount, trend, loading, onOpen }) {
+    return (
+        <section className="hero-gradient rounded-[28px] p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/20 backdrop-blur-sm">
+                        <WalletIcon className="h-4 w-4" />
+                    </span>
+                    <div>
+                        <p className="text-sm font-medium">Net worth</p>
+                        <p className="text-xs text-white/65">{walletCount} wallet{walletCount === 1 ? '' : 's'} combined</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    aria-label="Open wallets"
+                    title="Open wallets"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/20 transition-colors hover:bg-white/25"
+                >
+                    <ArrowUpRightIcon className="h-4 w-4" />
+                </button>
+            </div>
+            <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                {loading ? (
+                    <Skeleton className="h-10 w-48 rounded-xl bg-white/20" />
+                ) : (
+                    <p className="truncate text-4xl font-semibold tabular-nums tracking-tight sm:text-[42px]" title={value}>{value}</p>
+                )}
+                <div className="w-full sm:w-56">
+                    <Sparkline data={trend} dataKey="netWorth" color="#ffffff" height={56} />
+                </div>
+            </div>
+        </section>
     );
 }
 
@@ -397,8 +420,20 @@ export function Dashboard() {
         });
     }, [walletsRaw]);
 
+    const { data: trend } = useTrend('month');
+    const { data: recentPage, isLoading: recentLoading } = useTransactions({ page: 1, limit: 6, sortDate: TRANSACTION_SORT_MODES.NEWEST });
+
     const fmtMasked = (amount) => (hideBalances ? '***' : fmt(amount));
+    const overallBudget = useMemo(
+        () => summarizeOverallBudget(budgetHealth || [], dashYear, dashMonth, todayParts),
+        [budgetHealth, dashYear, dashMonth, todayParts],
+    );
     const toggleBalanceVisibility = () => setHideBalances(!hideBalances);
+    // Biggest spenders first so the categories that matter most lead the list.
+    const budgetsBySpent = useMemo(
+        () => [...(budgetHealth || [])].sort((a, b) => Number(b.spent || 0) - Number(a.spent || 0)),
+        [budgetHealth],
+    );
 
     const months = Array.from({ length: 12 }, (_, i) => {
         const d = new Date();
@@ -419,316 +454,351 @@ export function Dashboard() {
         navigate(`/transactions?${params.toString()}`);
     };
 
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
+    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
+    const monthLabel = format(new Date(dashYear, dashMonth, 1), 'MMMM yyyy');
+    const recentTx = recentPage?.data || [];
+
     return (
-        <Motion.div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500" variants={containerVariants} initial="hidden" animate="show">
-            {/* Header & Filters */}
-            <Motion.div variants={itemVariants} className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Overview</h1>
-                    <p className="text-neutral-500">Your financial snapshot for this month</p>
-                </div>
-
-                <div className="flex items-center gap-3">
-                    <Button
-                        isIconOnly
-                        aria-label={hideBalances ? 'Show amounts' : 'Hide amounts'}
-                        title={hideBalances ? 'Show amounts' : 'Hide amounts'}
-                        variant="flat"
-                        className="bg-neutral-100 text-neutral-600 hover:text-primary dark:bg-neutral-800 dark:text-neutral-300"
-                        onPress={toggleBalanceVisibility}
-                    >
-                        {hideBalances ? <EyeIcon className="w-5 h-5" /> : <EyeSlashIcon className="w-5 h-5" />}
-                    </Button>
-                    <Select
-                        aria-label="Select month"
-                        className="w-40"
-                        selectedKeys={[`${dashMonth}`]}
-                        onSelectionChange={(keys) => setDashMonth(Number(Array.from(keys)[0]))}
-                        variant="flat"
-                        startContent={<CalendarIcon className="w-4 h-4 text-neutral-400" />}
-                    >
-                        {months.map((m, i) => (
-                            <SelectItem key={`${i}`} textValue={m}>
-                                {m}
-                            </SelectItem>
-                        ))}
-                    </Select>
-                    <Select aria-label="Select year" className="w-32" selectedKeys={[`${dashYear}`]} onSelectionChange={(keys) => setDashYear(Number(Array.from(keys)[0]))} variant="flat">
-                        {years.map((y) => (
-                            <SelectItem key={`${y}`} textValue={`${y}`}>
-                                {y}
-                            </SelectItem>
-                        ))}
-                    </Select>
-                </div>
-            </Motion.div>
-
-            {/* KPI Cards */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
-                <GlassCard className="relative overflow-hidden group">
-                    <div className="absolute -right-6 -top-6 w-32 h-32 bg-primary/10 rounded-full blur-2xl group-hover:bg-primary/20 transition-all" />
-                    <div className="relative z-10 flex flex-col h-full justify-between gap-4">
-                        <div className="flex items-center justify-between">
-                            <div className="w-12 h-12 rounded-2xl bg-primary/10 flex items-center justify-center text-primary shadow-inner">
-                                <WalletIcon className="w-6 h-6" />
-                            </div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Total Balance</p>
-                        </div>
-                        {kpiLoading ? (
-                            <Skeleton className="h-10 w-3/4 rounded-xl" />
-                        ) : (
-                            <p className="text-3xl font-black tabular-nums text-neutral-900 dark:text-white tracking-tight leading-none">{fmtMasked(kpis?.totalBalance || 0)}</p>
-                        )}
-                    </div>
-                </GlassCard>
-
-                <GlassCard className="relative overflow-hidden group">
-                    <div className="absolute -right-6 -top-6 w-32 h-32 bg-success/10 rounded-full blur-2xl group-hover:bg-success/20 transition-all" />
-                    <div className="relative z-10 flex flex-col h-full justify-between gap-4">
-                        <div className="flex items-center justify-between">
-                            <div className="w-12 h-12 rounded-2xl bg-success/10 flex items-center justify-center text-success shadow-inner">
-                                <ArrowTrendingUpIcon className="w-6 h-6" />
-                            </div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Income</p>
-                        </div>
-                        {kpiLoading ? (
-                            <Skeleton className="h-10 w-3/4 rounded-xl" />
-                        ) : (
-                            <p className="text-3xl font-black tabular-nums text-success tracking-tight leading-none">+{fmtMasked(kpis?.monthlyIncome || 0)}</p>
-                        )}
-                    </div>
-                </GlassCard>
-
-                <GlassCard className="relative overflow-hidden group">
-                    <div className="absolute -right-6 -top-6 w-32 h-32 bg-danger/10 rounded-full blur-2xl group-hover:bg-danger/20 transition-all" />
-                    <div className="relative z-10 flex flex-col h-full justify-between gap-4">
-                        <div className="flex items-center justify-between">
-                            <div className="w-12 h-12 rounded-2xl bg-danger/10 flex items-center justify-center text-danger shadow-inner">
-                                <ArrowTrendingDownIcon className="w-6 h-6" />
-                            </div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Expenses</p>
-                        </div>
-                        {kpiLoading ? (
-                            <Skeleton className="h-10 w-3/4 rounded-xl" />
-                        ) : (
-                            <p className="text-3xl font-black tabular-nums text-danger tracking-tight leading-none">-{fmtMasked(kpis?.monthlyExpenses || 0)}</p>
-                        )}
-                    </div>
-                </GlassCard>
-
-                <GlassCard className="relative overflow-hidden group">
-                    <div className="absolute -right-6 -top-6 w-32 h-32 bg-secondary/10 rounded-full blur-2xl group-hover:bg-secondary/20 transition-all" />
-                    <div className="relative z-10 flex flex-col h-full justify-between gap-4">
-                        <div className="flex items-center justify-between">
-                            <div className="w-12 h-12 rounded-2xl bg-secondary/10 flex items-center justify-center text-secondary shadow-inner">
-                                <BanknotesIcon className="w-6 h-6" />
-                            </div>
-                            <p className="text-[10px] font-black uppercase tracking-widest text-neutral-400">Savings Rate</p>
-                        </div>
-                        {kpiLoading ? (
-                            <Skeleton className="h-10 w-3/4 rounded-xl" />
-                        ) : (
-                            <div className="flex items-end justify-between">
-                                <p className="text-3xl font-black tabular-nums text-neutral-900 dark:text-white tracking-tight leading-none">{(kpis?.savingsRate || 0).toFixed(1)}%</p>
-                                {typeof kpis?.deltas?.savingsRate === 'number' && (
-                                    <Chip
-                                        size="sm"
-                                        color={kpis.deltas.savingsRate > 0 ? 'success' : 'danger'}
-                                        variant="flat"
-                                        startContent={kpis.deltas.savingsRate > 0 ? <ArrowUpIcon className="w-3 h-3" /> : <ArrowDownIcon className="w-3 h-3" />}
-                                        className="h-6 font-black"
-                                    >
-                                        {Math.abs(kpis.deltas.savingsRate).toFixed(1)}%
-                                    </Chip>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                </GlassCard>
-            </div>
-
-            {/* Trend Chart */}
-            <TrendChart />
-
-            {/* Main Content Grid */}
-            <div className="grid grid-cols-1 xl:grid-cols-3 gap-8">
-                {/* Budget Health */}
-                <GlassCard className="xl:col-span-2 !p-0 flex flex-col overflow-hidden">
-                    <div className="p-6 border-b border-white/20 dark:border-neutral-800/20 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-3">
-                            <div className="w-2 h-6 rounded-full bg-primary" />
-                            <h2 className="text-2xl font-black text-neutral-900 dark:text-white tracking-tight">Budget Health</h2>
-                        </div>
-                        <Button variant="flat" className="font-bold" onPress={() => setBudgetHealthOpen(true)}>
-                            View All
+        <div className="space-y-6">
+            <PageHeader
+                title={greeting}
+                subtitle={`Here is where your money stands for ${monthLabel}.`}
+                actions={
+                    <>
+                        <Button
+                            isIconOnly
+                            color="surface"
+                            aria-label={hideBalances ? 'Show amounts' : 'Hide amounts'}
+                            title={hideBalances ? 'Show amounts' : 'Hide amounts'}
+                            onPress={toggleBalanceVisibility}
+                        >
+                            {hideBalances ? <EyeIcon className="h-5 w-5" /> : <EyeSlashIcon className="h-5 w-5" />}
                         </Button>
+                        <Select
+                            aria-label="Select month"
+                            className="w-36"
+                            triggerClassName="rounded-full border-transparent"
+                            selectedKeys={[`${dashMonth}`]}
+                            onSelectionChange={(keys) => setDashMonth(Number(Array.from(keys)[0]))}
+                        >
+                            {months.map((m, i) => (
+                                <SelectItem key={`${i}`} textValue={m}>{m}</SelectItem>
+                            ))}
+                        </Select>
+                        <Select
+                            aria-label="Select year"
+                            className="w-24"
+                            triggerClassName="rounded-full border-transparent"
+                            selectedKeys={[`${dashYear}`]}
+                            onSelectionChange={(keys) => setDashYear(Number(Array.from(keys)[0]))}
+                        >
+                            {years.map((y) => (
+                                <SelectItem key={`${y}`} textValue={`${y}`}>{y}</SelectItem>
+                            ))}
+                        </Select>
+                        <Button
+                            color="primary"
+                            className="hidden md:inline-flex"
+                            startContent={<PlusIcon className="h-4 w-4" />}
+                            onPress={() => navigate('/transactions', { state: { openTransaction: 'new' } })}
+                        >
+                            Add transaction
+                        </Button>
+                    </>
+                }
+            />
+
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
+                {/* Right column first in the DOM order on phones: the month at a glance comes before charts. */}
+                <div className="order-first space-y-4 xl:order-none xl:col-span-6 xl:col-start-7 xl:row-start-1">
+                <NetWorthCard
+                    value={fmtMasked(kpis?.totalBalance || 0)}
+                    walletCount={wallets.length}
+                    trend={trend}
+                    loading={kpiLoading}
+                    onOpen={() => navigate('/wallets')}
+                />
+                <Panel
+                    title="This month"
+                    subtitle={monthLabel}
+                    actions={
+                        <Button
+                            isIconOnly
+                            color="surface"
+                            aria-label="Open this month in Transactions"
+                            title="Open this month in Transactions"
+                            onPress={() => navigate(`/transactions?${new URLSearchParams(dateFilter).toString()}`)}
+                        >
+                            <ArrowUpRightIcon className="h-4 w-4" />
+                        </Button>
+                    }
+                >
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                        <StatTile
+                            icon={ArrowDownLeftIcon}
+                            label="Income"
+                            value={fmtMasked(kpis?.monthlyIncome || 0)}
+                            delta={kpis?.deltas?.income}
+                            good={(kpis?.deltas?.income ?? 0) >= 0}
+                            trend={trend}
+                            dataKey="income"
+                            color="var(--primary-2)"
+                            fill="var(--primary)"
+                            loading={kpiLoading}
+                        />
+                        <StatTile
+                            icon={ArrowUpRightIcon}
+                            label="Spent"
+                            value={fmtMasked(kpis?.monthlyExpenses || 0)}
+                            delta={kpis?.deltas?.expenses}
+                            good={(kpis?.deltas?.expenses ?? 0) <= 0}
+                            trend={trend}
+                            dataKey="expense"
+                            color="var(--chart-1)"
+                            loading={kpiLoading}
+                        />
                     </div>
-                    <div className="px-6 pb-6 pt-4 space-y-6">
+                </Panel>
+
+                    <div className="grid grid-cols-2 gap-4">
+                        <MiniStat
+                            icon={BanknotesIcon}
+                            label="Savings rate"
+                            loading={kpiLoading}
+                            value={`${(kpis?.savingsRate || 0).toFixed(1)}%`}
+                            note={typeof kpis?.deltas?.savingsRate === 'number'
+                                ? <Delta value={kpis.deltas.savingsRate} good={kpis.deltas.savingsRate >= 0} />
+                                : <span className="text-xs text-muted-foreground">vs last month</span>}
+                        />
+                        <MiniStat
+                            icon={ChartPieIcon}
+                            label="Budget used"
+                            loading={bhLoading}
+                            value={budgetHealth && budgetHealth.length > 0 ? `${overallBudget.percentage.toFixed(0)}%` : '—'}
+                            note={budgetHealth && budgetHealth.length > 0
+                                ? <span className={`text-xs font-medium ${overallBudget.isOver ? 'text-destructive' : 'text-muted-foreground'}`}>
+                                    {overallBudget.isOver ? `Over by ${fmtMasked(Math.abs(overallBudget.remaining))}` : `${fmtMasked(overallBudget.remaining)} left`}
+                                </span>
+                                : <span className="text-xs text-muted-foreground">No budgets yet</span>}
+                        />
+                    </div>
+
+                <Panel
+                    title="Recent transactions"
+                    subtitle="Latest activity across all wallets"
+                    actions={<Button size="sm" color="surface" onPress={() => navigate('/transactions')}>View all</Button>}
+                >
+                    <Tile className="!p-2 sm:!p-3">
+                        {recentLoading ? (
+                            <div className="space-y-2 p-2">
+                                {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-xl" />)}
+                            </div>
+                        ) : recentTx.length === 0 ? (
+                            <p className="py-10 text-center text-sm text-muted-foreground">No transactions yet</p>
+                        ) : (
+                            <div role="table" aria-label="Recent transactions">
+                                <div role="row" className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_96px_minmax(0,1fr)] gap-3 border-b border-border px-2 pb-2 text-xs text-muted-foreground sm:grid">
+                                    <span role="columnheader">Name</span>
+                                    <span role="columnheader">Wallet</span>
+                                    <span role="columnheader">Date</span>
+                                    <span role="columnheader" className="text-right">Amount</span>
+                                </div>
+                                {recentTx.map((tx) => (
+                                    <button
+                                        key={tx.id}
+                                        type="button"
+                                        role="row"
+                                        onClick={() => navigate('/transactions', { state: { openTransaction: { intent: 'edit', data: tx } } })}
+                                        className="grid w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3 rounded-xl px-2 py-2.5 text-left transition-colors hover:bg-muted sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_96px_minmax(0,1fr)]"
+                                    >
+                                        <span role="cell" className="flex min-w-0 items-center gap-3">
+                                            <span
+                                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                                                style={{ backgroundColor: (tx.category?.color || '#737373') + '1f', color: tx.category?.color || '#737373' }}
+                                            >
+                                                <DynamicIcon name={tx.category?.icon} className="h-4 w-4" />
+                                            </span>
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium">{tx.description || tx.category?.name || 'Transaction'}</span>
+                                                <span className="block truncate text-xs text-muted-foreground sm:hidden">
+                                                    {format(new Date(tx.date), 'MMM d')} · {tx.wallet?.name || '—'}
+                                                </span>
+                                                <span className="hidden truncate text-xs text-muted-foreground sm:block">{tx.category?.name || 'Uncategorized'}</span>
+                                            </span>
+                                        </span>
+                                        <span role="cell" className="hidden truncate text-sm text-muted-foreground sm:block">{tx.wallet?.name || '—'}</span>
+                                        <span role="cell" className="hidden text-sm text-muted-foreground sm:block">{format(new Date(tx.date), 'MMM d, yyyy')}</span>
+                                        <span role="cell" className="text-right">
+                                            {hideBalances ? <span className="text-sm">***</span> : <AmountDisplay amount={Number(tx.amount)} type={tx.type} className="text-sm" />}
+                                        </span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                    </Tile>
+                </Panel>
+
+                <Panel
+                    title="Budget health"
+                    subtitle={monthLabel}
+                    actions={<Button size="sm" color="surface" onPress={() => setBudgetHealthOpen(true)}>Explore</Button>}
+                >
+                    <Tile className="space-y-5">
                         {bhLoading ? (
-                            <div className="space-y-6">
-                                {Array(3)
-                                    .fill(0)
-                                    .map((_, i) => (
-                                        <div key={i} className="space-y-2">
-                                            <div className="flex justify-between">
-                                                <Skeleton className="h-5 w-24 rounded-lg" />
-                                                <Skeleton className="h-5 w-16 rounded-lg" />
-                                            </div>
-                                            <Skeleton className="h-2 w-full rounded-full" />
-                                        </div>
-                                    ))}
+                            <div className="space-y-4">
+                                {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full rounded-xl" />)}
                             </div>
                         ) : !budgetHealth || budgetHealth.length === 0 ? (
-                            <div className="flex flex-col items-center justify-center py-12 text-neutral-400">
-                                <ChartPieIcon className="w-16 h-16 mb-4 opacity-20" />
-                                <p className="font-bold uppercase tracking-widest text-xs">No active budgets this period</p>
-                            </div>
+                            <EmptyState icon={ChartPieIcon} title="No budgets this month" description="Create a budget to see how your spending is pacing." />
                         ) : (
-                            <div className="space-y-8">
-                                {budgetHealth.map((b, i) => {
-                                    const percent = Math.min(b.percentage, 100);
-                                    let barColor = 'primary';
-                                    if (b.percentage > 90) barColor = 'danger';
-                                    else if (b.percentage > 75) barColor = 'warning';
-
-                                    return (
-                                        <Motion.button
+                            <>
+                                <div className="flex items-center gap-5">
+                                    <RingProgress
+                                        size={112}
+                                        stroke={11}
+                                        value={overallBudget.percentage}
+                                        tone={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'success'}
+                                        marker={overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 ? overallBudget.elapsedPercentage : undefined}
+                                        label="Overall budget used"
+                                    >
+                                        <div className="text-center leading-tight">
+                                            <p className="text-xl font-semibold tabular-nums tracking-tight">{overallBudget.percentage.toFixed(0)}%</p>
+                                            <p className="text-[11px] text-muted-foreground">used</p>
+                                        </div>
+                                    </RingProgress>
+                                    <div className="min-w-0 space-y-1">
+                                        <p className="text-xs text-muted-foreground">Overall</p>
+                                        <p className="truncate text-lg font-semibold tabular-nums tracking-tight">
+                                            {fmtMasked(overallBudget.totalSpent)}
+                                            <span className="text-sm font-normal text-muted-foreground"> / {fmtMasked(overallBudget.totalBudget)}</span>
+                                        </p>
+                                        <p className={`text-xs ${overallBudget.isAheadOfPace ? 'text-warning' : 'text-muted-foreground'}`}>
+                                            {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100
+                                                ? `${overallBudget.isAheadOfPace ? 'Spending faster than the month' : 'On pace'} · dot marks ${overallBudget.elapsedPercentage.toFixed(0)}% of the month`
+                                                : overallBudget.elapsedPercentage >= 100 ? 'Month closed' : 'Upcoming month'}
+                                        </p>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-1 gap-1 border-t border-border pt-3 sm:grid-cols-2">
+                                    {budgetsBySpent.map((b) => (
+                                        <button
                                             key={b.id}
                                             type="button"
                                             onClick={() => openBudgetTransactions(b)}
-                                            initial={{ opacity: 0, x: -20 }}
-                                            animate={{ opacity: 1, x: 0 }}
-                                            transition={{ delay: i * 0.1 }}
-                                            className="block w-full text-left rounded-[1.5rem] p-3 -mx-3 hover:bg-neutral-100/70 dark:hover:bg-white/[0.04] transition"
+                                            className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-muted"
                                         >
-                                            <div className="flex justify-between items-end mb-3">
-                                                <div>
-                                                    <span className="font-black text-neutral-900 dark:text-white text-lg tracking-tight block leading-tight">{b.category?.name || 'Unknown'}</span>
-                                                    <span className="text-[10px] font-black text-neutral-400 uppercase tracking-widest mt-1 block">{b.percentage.toFixed(0)}% Utilized</span>
-                                                </div>
-                                                <div className="text-right">
-                                                    <span className="font-black text-neutral-900 dark:text-white tabular-nums">{fmtMasked(b.spent)}</span>
-                                                    <span className="text-xs font-bold text-neutral-400 mx-2">/</span>
-                                                    <span className="text-xs font-bold text-neutral-500">{fmtMasked(b.amount)}</span>
-                                                </div>
-                                            </div>
-                                            <HeroProgress size="md" value={percent} color={barColor} aria-label={`${b.category?.name} budget`} className="shadow-sm" />
-                                        </Motion.button>
-                                    );
-                                })}
-                            </div>
-                        )}
-                    </div>
-                </GlassCard>
-
-                {/* Sidebar: Top Expenses & Wallets */}
-                <div className="space-y-8 flex flex-col">
-                    {/* Top Expenses */}
-                    <GlassCard className="!p-0 flex flex-col h-fit overflow-hidden">
-                        <div className="p-6 border-b border-white/20 dark:border-neutral-800/20 flex items-center justify-between">
-                            <h2 className="text-xl font-black text-neutral-900 dark:text-white tracking-tight">Top Expenses</h2>
-                            <Select className="w-28" selectedKeys={[topCatLimit]} onSelectionChange={(keys) => setTopCatLimit(Array.from(keys)[0])} variant="flat" size="sm">
-                                <SelectItem key="5" textValue="Top 5">
-                                    Top 5
-                                </SelectItem>
-                                <SelectItem key="10" textValue="Top 10">
-                                    Top 10
-                                </SelectItem>
-                                <SelectItem key="20" textValue="Top 20">
-                                    Top 20
-                                </SelectItem>
-                                <SelectItem key="9999" textValue="All">
-                                    All
-                                </SelectItem>
-                            </Select>
-                        </div>
-                        <div className="px-6 pb-6 pt-4">
-                            {tcLoading ? (
-                                <div className="space-y-3">
-                                    {Array(3)
-                                        .fill(0)
-                                        .map((_, i) => (
-                                            <Skeleton key={i} className="h-12 w-full rounded-2xl" />
-                                        ))}
-                                </div>
-                            ) : !topCats || topCats.length === 0 ? (
-                                <p className="text-center py-10 text-[10px] font-black text-neutral-400 uppercase tracking-widest">No expenses recorded</p>
-                            ) : (
-                                <div className="space-y-2">
-                                    {topCats.slice(0, Number(topCatLimit)).map((cat, i) => (
-                                        <div key={cat.id || i} className="flex items-center justify-between p-3 rounded-2xl hover:bg-white/40 dark:hover:bg-white/5 transition-all group">
-                                            <div className="flex items-center gap-3">
-                                                <div className="w-6 h-6 rounded-lg bg-neutral-100 dark:bg-neutral-800 flex items-center justify-center text-[10px] font-black text-neutral-400 group-hover:text-primary transition-colors">
-                                                    {i + 1}
-                                                </div>
-                                                <CategoryBadge category={cat} />
-                                            </div>
-                                            <span className="font-black text-sm tabular-nums tracking-tight text-danger">{hideBalances ? '***' : `-${fmt(Math.abs(cat.total))}`}</span>
-                                        </div>
+                                            <RingProgress
+                                                size={44}
+                                                stroke={5}
+                                                value={b.percentage}
+                                                tone={b.percentage > 90 ? 'danger' : b.percentage > 75 ? 'warning' : 'success'}
+                                                label={`${b.category?.name} budget used`}
+                                            >
+                                                <span className="text-[10px] font-semibold tabular-nums">{b.percentage.toFixed(0)}%</span>
+                                            </RingProgress>
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium">{b.category?.name || 'Unknown'}</span>
+                                                <span className="block truncate text-xs tabular-nums text-muted-foreground">
+                                                    <span className="text-foreground">{fmtMasked(b.spent)}</span> / {fmtMasked(b.amount)}
+                                                </span>
+                                            </span>
+                                        </button>
                                     ))}
                                 </div>
-                            )}
-                        </div>
-                    </GlassCard>
+                            </>
+                        )}
+                    </Tile>
+                </Panel>
 
-                    {/* Wallets Summary */}
-                    <GlassCard className="!p-0 flex flex-col h-fit overflow-hidden">
-                        <div className="p-6 border-b border-white/20 dark:border-neutral-800/20">
-                            <h2 className="text-xl font-black text-neutral-900 dark:text-white tracking-tight">Your Wallets</h2>
-                        </div>
-                        <div className="px-6 pb-6 pt-4 space-y-4">
+                </div>
+                <div className="space-y-4 xl:col-span-6 xl:col-start-1 xl:row-start-1">
+                    <TrendChart />
+                <Panel
+                    title="Top expenses"
+                    subtitle={monthLabel}
+                    actions={
+                        <Select
+                            aria-label="How many categories"
+                            size="sm"
+                            className="w-28"
+                            triggerClassName="rounded-full border-transparent"
+                            selectedKeys={[topCatLimit]}
+                            onSelectionChange={(keys) => setTopCatLimit(Array.from(keys)[0])}
+                        >
+                            <SelectItem key="5" textValue="Top 5">Top 5</SelectItem>
+                            <SelectItem key="10" textValue="Top 10">Top 10</SelectItem>
+                            <SelectItem key="20" textValue="Top 20">Top 20</SelectItem>
+                            <SelectItem key="9999" textValue="All">All</SelectItem>
+                        </Select>
+                    }
+                >
+                    <Tile className="!p-2">
+                        {tcLoading ? (
+                            <div className="space-y-2 p-2">
+                                {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-xl" />)}
+                            </div>
+                        ) : !topCats || topCats.length === 0 ? (
+                            <p className="py-10 text-center text-sm text-muted-foreground">No expenses recorded</p>
+                        ) : (
+                            <ul>
+                                {topCats.slice(0, Number(topCatLimit)).map((cat, i) => {
+                                    const share = kpis?.monthlyExpenses ? (Math.abs(cat.total) / kpis.monthlyExpenses) * 100 : 0;
+                                    return (
+                                        <li key={cat.id || i} className="flex items-center justify-between gap-3 rounded-xl px-2 py-2.5">
+                                            <CategoryBadge category={cat} />
+                                            <div className="shrink-0 text-right">
+                                                <p className="text-sm font-semibold tabular-nums">{hideBalances ? '***' : fmt(Math.abs(cat.total))}</p>
+                                                {share > 0 && (
+                                                    <div className="mt-1 flex items-center justify-end gap-2">
+                                                        <Progress value={Math.min(share, 100)} color="primary" size="sm" className="w-16" aria-label={`${cat.name} share`} />
+                                                        <span className="w-8 text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </li>
+                                    );
+                                })}
+                            </ul>
+                        )}
+                    </Tile>
+                </Panel>
+                    <Panel
+                        title="Wallets"
+                        subtitle={`${wallets.length} active`}
+                        actions={
+                            <Button size="sm" color="surface" onPress={() => navigate('/wallets')}>View all</Button>
+                        }
+                    >
+                        <Tile className="!p-2">
                             {accLoading ? (
-                                <div className="space-y-4">
-                                    {Array(2)
-                                        .fill(0)
-                                        .map((_, i) => (
-                                            <Skeleton key={i} className="h-20 w-full rounded-3xl" />
-                                        ))}
+                                <div className="space-y-2 p-2">
+                                    {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-xl" />)}
                                 </div>
                             ) : wallets.length === 0 ? (
-                                <p className="text-center py-10 text-[10px] font-black text-neutral-400 uppercase tracking-widest">No wallets added</p>
+                                <p className="py-8 text-center text-sm text-muted-foreground">No wallets yet</p>
                             ) : (
-                                <div className="space-y-4">
-                                    {wallets.map((acc, i) => {
-                                        const gradients = [
-                                            'from-blue-500 to-indigo-600',
-                                            'from-emerald-400 to-teal-600',
-                                            'from-rose-400 to-red-600',
-                                            'from-amber-400 to-orange-500',
-                                            'from-fuchsia-500 to-purple-600',
-                                        ];
-                                        const grad = gradients[i % gradients.length];
-
-                                        return (
-                                            <Motion.div
-                                                initial={{
-                                                    opacity: 0,
-                                                    scale: 0.95,
-                                                }}
-                                                animate={{
-                                                    opacity: 1,
-                                                    scale: 1,
-                                                }}
-                                                transition={{ delay: i * 0.1 }}
-                                                key={acc.id}
-                                                className={`relative overflow-hidden rounded-[1.5rem] p-5 text-white shadow-lg bg-gradient-to-br ${grad} hover:scale-[1.02] transition-transform`}
-                                            >
-                                                <div className="absolute -right-4 -bottom-4 w-24 h-24 bg-white/10 rounded-full blur-xl" />
-                                                <div className="absolute right-4 top-4 opacity-50">
-                                                    <CreditCardIcon className="w-8 h-8" />
+                                <ul className="divide-y divide-border">
+                                    {wallets.slice(0, 6).map((acc) => (
+                                        <li key={acc.id} className="flex items-center justify-between gap-3 px-2 py-2.5">
+                                            <div className="flex min-w-0 items-center gap-3">
+                                                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">
+                                                    {(acc.name || '?').charAt(0).toUpperCase()}
+                                                </span>
+                                                <div className="min-w-0">
+                                                    <p className="truncate text-sm font-medium">{acc.name}</p>
+                                                    <p className="text-xs capitalize text-muted-foreground">{acc.type}</p>
                                                 </div>
-                                                <div className="relative z-10">
-                                                    <p className="font-black text-xs opacity-90 truncate max-w-[150px] tracking-widest uppercase mb-1">{acc.name}</p>
-                                                    <p className="font-black text-2xl tabular-nums tracking-tight">{fmtMasked(acc.liveBalance)}</p>
-                                                    <p className="text-[10px] font-bold opacity-60 uppercase mt-1 tracking-wider">{acc.type}</p>
-                                                </div>
-                                            </Motion.div>
-                                        );
-                                    })}
-                                </div>
+                                            </div>
+                                            <span className={`shrink-0 text-sm font-semibold tabular-nums ${Number(acc.liveBalance) < 0 ? 'text-destructive' : ''}`}>
+                                                {fmtMasked(acc.liveBalance)}
+                                            </span>
+                                        </li>
+                                    ))}
+                                </ul>
                             )}
-                        </div>
-                    </GlassCard>
+                        </Tile>
+                    </Panel>
                 </div>
             </div>
 
@@ -747,6 +817,6 @@ export function Dashboard() {
                 categoryTree={categoryTree}
                 navigateToTransactions={openBudgetTransactions}
             />
-        </Motion.div>
+        </div>
     );
 }

@@ -1,12 +1,12 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useSettingsStore, applyTheme, applyAccentColor } from '@/stores/settingsStore';
+import { useSettingsStore, applyTheme, applyAccentColor, applyGrayScale } from '@/stores/settingsStore';
 import { ErrorBoundary } from '@/components/ui';
 import { ToastProvider } from '@/components/ui/Toast';
+import { QueryErrorToaster } from '@/components/ui/QueryErrorToaster';
 import { supabase } from '@/lib/supabase';
 import { devMockSession, devMockUser, isDevMockAuthEnabled, useAuthStore } from '@/stores/authStore';
-import { HeroUIProvider } from "@heroui/system";
 import { invalidateFinanceQueries, resetFinanceQueries } from '@/lib/queryInvalidation';
 
 
@@ -32,6 +32,7 @@ const Budgets = lazy(() => import('@/pages/Budgets').then(m => ({ default: m.Bud
 const Goals = lazy(() => import('@/pages/Goals').then(m => ({ default: m.Goals })));
 const Debts = lazy(() => import('@/pages/Debts').then(m => ({ default: m.Debts })));
 const TravelTracker = lazy(() => import('@/pages/TravelTracker').then(m => ({ default: m.TravelTracker })));
+const Contacts = lazy(() => import('@/pages/Contacts').then(m => ({ default: m.Contacts })));
 const Settings = lazy(() => import('@/pages/Settings').then(m => ({ default: m.Settings })));
 
 // Loading component
@@ -102,7 +103,6 @@ function RealtimeFinanceSync() {
         const channel = supabase
             .channel(`budget-sync-${userId}`)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'transactions' }, invalidateFinance)
-            .on('postgres_changes', { event: '*', schema: 'public', table: 'transaction_splits' }, invalidateFinance)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'wallets' }, invalidateFinance)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'budgets' }, invalidateFinance)
             .on('postgres_changes', { event: '*', schema: 'public', table: 'goals' }, invalidateFinance)
@@ -121,12 +121,13 @@ function RealtimeFinanceSync() {
 
 // Theme and Accent Color Initializer
 function ThemeInitializer() {
-    const { theme, accentColor } = useSettingsStore();
+    const { theme, accentColor, grayScale } = useSettingsStore();
     
     React.useEffect(() => {
         applyTheme(theme);
         applyAccentColor(accentColor);
-    }, [theme, accentColor]);
+        applyGrayScale(grayScale);
+    }, [theme, accentColor, grayScale]);
     
     return null;
 }
@@ -147,9 +148,9 @@ function ProtectedRoute({ children }) {
 export default function App() {
     return (
         <QueryClientProvider client={queryClient}>
-            <HeroUIProvider>
                 <ToastProvider>
                     <ThemeInitializer />
+                    <QueryErrorToaster />
                     <BrowserRouter>
                         <AuthInitializer />
                         <RealtimeFinanceSync />
@@ -173,6 +174,7 @@ export default function App() {
                                         <Route path="budgets" element={<Budgets />} />
                                         <Route path="goals" element={<Goals />} />
                                         <Route path="debts" element={<Debts />} />
+                                        <Route path="contacts" element={<Contacts />} />
                                         <Route path="travel" element={<TravelTracker />} />
                                         <Route path="settings" element={<Settings />} />
                                     </Route>
@@ -183,7 +185,6 @@ export default function App() {
                         </ErrorBoundary>
                     </BrowserRouter>
                 </ToastProvider>
-            </HeroUIProvider>
         </QueryClientProvider>
     );
 }

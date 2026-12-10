@@ -18,8 +18,8 @@ export const useBudgets = ({ year, month }) => useQuery({
         if (error) throw error;
         return Promise.all((budgets || []).map(async (b) => {
             const { data: txs } = await supabase
-                .from('transactions')
-                .select('amount')
+                .from('transactions_net')
+                .select('amount:net_amount')
                 .eq('category_id', b.category_id)
                 .eq('type', 'expense')
                 .gte('date', startOfMonth)

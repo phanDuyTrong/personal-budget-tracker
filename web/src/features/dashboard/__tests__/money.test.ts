@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calculateDashboardKPIs } from '../money';
+import { calculateDashboardKPIs, summarizeOverallBudget } from '../money';
 
 describe('calculateDashboardKPIs', () => {
     it('calculates balances, current month values, and deltas versus the previous month', () => {
@@ -47,5 +47,33 @@ describe('calculateDashboardKPIs', () => {
         expect(result.deltas.income).toBeNull();
         expect(result.deltas.expenses).toBeNull();
         expect(result.deltas.savingsRate).toBeNull();
+    });
+});
+
+describe('summarizeOverallBudget', () => {
+    const today = { year: 2026, month: 9, day: 15 };
+
+    it('totals budgets and spending and reports remaining', () => {
+        const summary = summarizeOverallBudget(
+            [{ amount: 500000, spent: 634800 }, { amount: 1500000, spent: 1222498 }],
+            2026, 8, today,
+        );
+        expect(summary.totalBudget).toBe(2000000);
+        expect(summary.totalSpent).toBe(1857298);
+        expect(summary.remaining).toBe(142702);
+        expect(summary.isOver).toBe(false);
+    });
+
+    it('marks the current month partially elapsed and past months fully elapsed', () => {
+        // today is 15 Sep 2026 (month is 1-based in `today`, 0-based in the args)
+        expect(summarizeOverallBudget([], 2026, 7, today).elapsedPercentage).toBe(100);
+        expect(summarizeOverallBudget([], 2026, 9, today).elapsedPercentage).toBe(0);
+        expect(summarizeOverallBudget([], 2026, 8, today).elapsedPercentage).toBeCloseTo((15 / 30) * 100);
+    });
+
+    it('handles no budgets without dividing by zero', () => {
+        const summary = summarizeOverallBudget([], 2026, 8, today);
+        expect(summary.percentage).toBe(0);
+        expect(summary.isOver).toBe(false);
     });
 });
