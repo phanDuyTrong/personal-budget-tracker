@@ -77,17 +77,29 @@ const INCOME_KEYWORDS = [
   "paid back",
 ];
 
+// Bare "nap" used to live here and turned "nạp tiền điện thoại" or "nạp 4G"
+// into transfers; it now needs two wallets (see detectType). "rút"/"chuyển"
+// still mean a transfer on their own ("rút 2tr", "chuyển 2tr qua tiền mặt").
 const TRANSFER_KEYWORDS = [
   "chuyen",
+  "rut",
+  "chuyen tien",
   "chuyen khoan",
   "transfer",
   "move",
   "doi vi",
-  "nap",
-  "rut",
   "nap vi",
   "rut vi",
+  "rut tien",
 ];
+
+// The user's own transfer phrases: fixed direction between two named wallets.
+const TRANSFER_PHRASES: Array<{ pattern: RegExp; from: string; to: string }> = [
+  { pattern: /\bdoi tien mat\b/, from: "tai khoan", to: "tien mat" },
+  { pattern: /\b(?:nap|nop) tien vao (?:tk|tai khoan)\b/, from: "tien mat", to: "tai khoan" },
+];
+// "nạp tiền vào tk điện thoại / game" is a top-up, not a bank deposit.
+const TOP_UP_WORDS = /\b(?:dien thoai|dt|4g|5g|sim|game|the cao|data)\b/;
 const DATE_WORDS = ["hom nay", "today", "hom qua", "yesterday"];
 const DEBT_KEYWORDS = [
   "cho muon",
@@ -251,6 +263,15 @@ function detectType(
   const normalized = normalizeText(text);
   if (TRANSFER_KEYWORDS.some((keyword) => normalized.includes(keyword))) {
     return "transfer";
+  }
+  if (/\bnap\b/.test(normalized)) {
+    // A bare verb is a transfer only when both sides name wallets
+    // ("chuyển 500k tài khoản qua tiền mặt"), never for "nạp tiền điện thoại".
+    const { fromWallet, toWallet } = findWalletsAroundTransferConnector(
+      wallets,
+      normalized,
+    );
+    if (fromWallet && toWallet && fromWallet.item.id !== toWallet.item.id) return "transfer";
   }
   if (hasTransferConnector(normalized)) {
     // "từ A về/qua/sang B" also matches everyday phrasing that has nothing to
@@ -488,6 +509,55 @@ function findWalletsAroundTransferConnector(
   };
 }
 
+// Whole-phrase match against category names and their curated aliases. The
+// old partial-word scoring let a filler word ("cho") pick "Cho tiền người
+// thân"; anything weaker than a full phrase is left to the history profile.
+function findCategoryPhrase(categories: TelegramItem[], text: string) {
+  const normalized = ` ${normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const lowered = ` ${text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  let best: MatchResult | null = null;
+  for (const item of categories) {
+    for (const alias of aliasesForItem(item)) {
+      const phrase = normalizeText(alias).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+      if (!phrase) continue;
+      if (!phrase.includes(" ")) {
+        // One-word names need their accents ("Răng" is not "rang muối",
+        // "Thuốc" is not "Ma Thuộc"); short unaccented aliases ("lai") are
+        // too ambiguous ("còn lại") to count at all.
+        const isName = alias === item.name;
+        if (!isName && phrase.length < 4) continue;
+        const exact = alias.toLowerCase().normalize("NFC");
+        if (isName ? !lowered.includes(` ${exact} `) : !normalized.includes(` ${phrase} `)) continue;
+      } else if (!normalized.includes(` ${phrase} `)) continue;
+      if (!best || phrase.length > best.phrase.length) best = { item, score: 100, phrase };
+    }
+  }
+  return best;
+}
+
+// A contact named in the message, as a whole word. Short names ("Ín", "Ba")
+// must match with their accents, so "bà ngọc" is not the contact "Ba" and
+// "in ảnh" is not "Ín"; longer names match without accents.
+function findNamedContact(contacts: TelegramItem[], text: string) {
+  const lowered = ` ${text.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  const normalized = ` ${normalizeText(text).replace(/[^\p{L}\p{N}]+/gu, " ")} `;
+  let best: MatchResult | null = null;
+  for (const item of contacts) {
+    const plain = normalizeText(item.name).replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    if (!plain) continue;
+    const exact = item.name.toLowerCase().normalize("NFC").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+    const hit = plain.length <= 3
+      ? lowered.includes(` ${exact} `)
+      : normalized.includes(` ${plain} `);
+    if (hit && (!best || plain.length > best.phrase.length)) best = { item, score: 100, phrase: item.name };
+  }
+  return best;
+}
+
+function isShortName(item: TelegramItem) {
+  return normalizeText(item.name).replace(/[^\p{L}\p{N}]+/gu, "").length <= 3;
+}
+
 function findContactFromSegment(contacts: TelegramItem[], text: string) {
   const normalized = normalizeText(text);
   const match = normalized.match(
@@ -592,7 +662,15 @@ export function parseTelegramTransaction(
   const wallets = context.wallets.filter(
     (wallet) => !wallet.type || wallet.type !== "deleted",
   );
-  const type = detectType(input, wallets);
+  const normalizedInput = normalizeText(input);
+  const phrase = TOP_UP_WORDS.test(normalizedInput)
+    ? undefined
+    : TRANSFER_PHRASES.find((rule) => rule.pattern.test(normalizedInput));
+  const phraseFrom = phrase ? findExactByName(wallets, phrase.from) : null;
+  const phraseTo = phrase ? findExactByName(wallets, phrase.to) : null;
+  const type = phrase || /\bchuyen tien\b/.test(normalizedInput)
+    ? "transfer"
+    : detectType(input, wallets);
   const allCategories = flattenTelegramItems(context.categories);
   const categories = flattenTelegramItems(context.categories).filter(
     (category) => categoryMatchesType(category, type, allCategories),
@@ -602,8 +680,9 @@ export function parseTelegramTransaction(
     type === "transfer"
       ? findWalletsAroundTransferConnector(wallets, input)
       : { fromWallet: null, toWallet: null };
-  const fromWallet =
-    type === "transfer"
+  const fromWallet = phraseFrom
+    ? { item: phraseFrom, score: 100, phrase: phraseFrom.name }
+    : type === "transfer"
       ? findWalletFromSegment(wallets, input, ["from", "tu"]) ||
         connectorWallets.fromWallet
       : findWalletFromSegment(wallets, input, [
@@ -614,8 +693,9 @@ export function parseTelegramTransaction(
           "vao",
           "into",
         ]) || findBest(wallets, input, 45);
-  const toWallet =
-    type === "transfer"
+  const toWallet = phraseTo
+    ? { item: phraseTo, score: 100, phrase: phraseTo.name }
+    : type === "transfer"
       ? findWalletFromSegment(wallets, input, [
           "to",
           "sang",
@@ -627,20 +707,28 @@ export function parseTelegramTransaction(
         ]) || connectorWallets.toWallet
       : null;
 
-  const category = type === "transfer" ? null : findBest(categories, input, 55);
+  const transferCategory =
+    type === "transfer"
+      ? allCategories.find(
+        (item) =>
+          normalizeText(item.name) === "chuyen tien" &&
+          categoryMatchesType(item, "transfer", allCategories),
+      ) || null
+      : null;
+  const category = type === "transfer" ? null : findCategoryPhrase(categories, input);
+  // Fuzzy fallbacks never consider short names: those need an exact mention.
+  const fuzzyContacts = contacts.filter((item) => !isShortName(item));
   const contact =
-    findContactFromSegment(contacts, input) ||
-    (looksLikeContactIntent(input) ? findBest(contacts, input, 60) : null);
+    findNamedContact(contacts, input) ||
+    findContactFromSegment(fuzzyContacts, input) ||
+    (looksLikeContactIntent(input) ? findBest(fuzzyContacts, input, 60) : null);
   const walletId = fromWallet?.item.id || context.defaultWalletId || "";
   const description = cleanDescription(
     input,
     amount.raw,
     type,
-    [
-      fromWallet,
-      toWallet,
-      contact,
-    ],
+    // The contact stays in the description: "đi ăn với ín" keeps "với ín".
+    [fromWallet, toWallet],
   );
   const unmatched: string[] = [];
   const sameWalletTransfer =
@@ -662,7 +750,7 @@ export function parseTelegramTransaction(
     description,
     walletId,
     toWalletId: sameWalletTransfer ? null : toWallet?.item.id || null,
-    categoryId: category?.item.id || null,
+    categoryId: category?.item.id || transferCategory?.id || null,
     contactId: contact?.item.id || null,
     tripId: null,
     isDebt: looksLikeDebtIntent(input),
