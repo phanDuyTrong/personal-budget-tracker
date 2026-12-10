@@ -13,40 +13,26 @@ export const ACCENT_COLORS = [
     { name: 'Pink', value: '#ec4899' },
 ];
 
-function hexToHsl(hex) {
-    let r = 0, g = 0, b = 0;
-    if (hex.length === 4) {
-        r = parseInt(hex[1] + hex[1], 16);
-        g = parseInt(hex[2] + hex[2], 16);
-        b = parseInt(hex[3] + hex[3], 16);
-    } else if (hex.length === 7) {
-        r = parseInt(hex.substring(1, 3), 16);
-        g = parseInt(hex.substring(3, 5), 16);
-        b = parseInt(hex.substring(5, 7), 16);
-    }
-    r /= 255; g /= 255; b /= 255;
-    let max = Math.max(r, g, b), min = Math.min(r, g, b);
-    let h = 0, s = 0, l = (max + min) / 2;
-
-    if (max !== min) {
-        let d = max - min;
-        s = l > 0.5 ? d / (2 - max - min) : d / (max + min);
-        switch (max) {
-            case r: h = (g - b) / d + (g < b ? 6 : 0); break;
-            case g: h = (b - r) / d + 2; break;
-            case b: h = (r - g) / d + 4; break;
-        }
-        h /= 6;
-    }
-    return `${Math.round(h * 360)} ${Math.round(s * 100)}% ${Math.round(l * 100)}%`;
+export function applyAccentColor(color) {
+    const root = document.documentElement.style;
+    root.setProperty('--primary', color);
+    root.setProperty('--ring', color);
+    root.setProperty('--chart-1', color);
 }
 
-export function applyAccentColor(color) {
-    document.documentElement.style.setProperty('--color-primary-base', color);
-    const hsl = hexToHsl(color);
-    document.documentElement.style.setProperty('--heroui-primary', hsl);
-    // HeroUI uses shades. For simplicity, we can set primary to 500
-    document.documentElement.style.setProperty('--heroui-primary-500', hsl);
+// Radix Colors neutral scales (index.css maps --n-1..12 from html[data-gray]).
+export const GRAY_SCALES = [
+    { value: 'gray', name: 'Gray' },
+    { value: 'mauve', name: 'Mauve' },
+    { value: 'slate', name: 'Slate' },
+    { value: 'sage', name: 'Sage' },
+    { value: 'olive', name: 'Olive' },
+    { value: 'sand', name: 'Sand' },
+];
+
+export function applyGrayScale(scale) {
+    const valid = GRAY_SCALES.some((g) => g.value === scale);
+    document.documentElement.dataset.gray = valid ? scale : 'gray';
 }
 
 export function applyTheme(theme) {
@@ -75,6 +61,9 @@ export const useSettingsStore = create(
             hideBalances: false,
             walletOrder: [],
             budgetOrder: [],
+            viewModes: {},
+            grayScale: 'gray',
+            sidebarCollapsed: false,
             setLanguage: (language) => set({ language }),
             setCurrency: (currency) => set({ currency }),
             setExchangeRate: (exchangeRate) => set({ exchangeRate }),
@@ -83,6 +72,9 @@ export const useSettingsStore = create(
             setHideBalances: (hideBalances) => set({ hideBalances }),
             setWalletOrder: (walletOrder) => set({ walletOrder }),
             setBudgetOrder: (budgetOrder) => set({ budgetOrder }),
+            setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+            setGrayScale: (grayScale) => { applyGrayScale(grayScale); set({ grayScale }); },
+            setViewMode: (page, mode) => set((s) => ({ viewModes: { ...s.viewModes, [page]: mode } })),
         }),
         { name: 'bm-settings' }
     )

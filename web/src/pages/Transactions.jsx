@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from "react";
-import { format, parseISO } from "date-fns";
+import { Progress } from "@/components/ui/compat";
+import React, { useEffect, useState, useMemo } from "react";
+import { format, getMonth, getYear, parseISO } from "date-fns";
 import {
   CheckIcon,
   PlusIcon,
@@ -12,51 +13,49 @@ import {
   ArrowDownTrayIcon,
   ArrowsRightLeftIcon,
   DocumentDuplicateIcon,
-  SparklesIcon,
+  FunnelIcon,
 } from "@heroicons/react/24/outline";
-import {
-  Table,
-  TableHeader,
-  TableColumn,
-  TableBody,
-  TableRow,
-  TableCell,
-  Input,
-  Select,
-  Autocomplete,
-  AutocompleteItem,
-  Button,
-  Pagination,
-  Chip,
-  Tooltip,
-  SelectItem,
-} from "@heroui/react";
+import { DataTable } from "@/components/ui/DataTable";
+import { Input } from "@/components/ui/compat";
+import { Select, SelectItem } from "@/components/ui/compat";
+import { Autocomplete, AutocompleteItem } from "@/components/ui/compat";
+import { Button } from "@/components/ui/compat";
+import { Pagination } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import {
   useTransactions,
   useTransactionMutations,
+  useAllTransactions,
 } from "@/features/transactions/hooks";
+import { TRANSACTION_SORT_MODES } from "@/features/transactions/sort";
 import { useWallets } from "@/features/wallets/hooks";
 import { useCategories } from "@/features/categories/hooks";
 import { useContacts } from "@/features/contacts/hooks";
 import { useTrips } from "@/features/trips/hooks";
-import { aiService, buildTransactionDraft } from "@/lib/aiParser";
+import { useBudgets, useBudgetMutations } from "@/features/budgets/hooks";
+import { useGoals } from "@/features/goals/hooks";
 import { useSettingsStore } from "@/stores/settingsStore";
 import { viFilter } from "@/lib/filters";
 import { toISODate } from "@/lib/date";
+import { parseMoneyInput } from "@/lib/money";
 import { useT } from "@/hooks/useTranslation";
 import {
   Modal,
   AmountInput,
   Field,
-  TableSkeleton,
   EmptyState,
   AmountDisplay,
   ConfirmModal,
-  useToast,
   Textarea,
+  PageHeader,
+  Panel,
+  DynamicIcon,
   DatePicker as CustomDatePicker,
 } from "@/components/ui";
+import { useToast } from "@/components/ui/useToast";
 
 const getEmptyForm = () => ({
   amount: "",
@@ -70,11 +69,55 @@ const getEmptyForm = () => ({
   isRecurring: false,
   isDebt: false,
   toWalletId: "",
+  linkedTransactionId: "",
 });
+
+const getErrorMessage = (err, fallback = "Error saving transaction") =>
+  err instanceof Error && err.message ? err.message : fallback;
+
+function QuickBudgetModal({
+  open,
+  onClose,
+  categoryName,
+  amount,
+  onAmountChange,
+  onSubmit,
+  isSaving,
+}) {
+  return (
+    <Modal open={open} onClose={onClose} title="Create Budget" size="sm">
+      <form onSubmit={onSubmit} className="pb-4 space-y-5">
+        <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
+          <p className="text-xs font-semibold text-muted-foreground">
+            Category
+          </p>
+          <p className="mt-2 text-sm font-bold text-foreground">
+            {categoryName || "Selected category"}
+          </p>
+        </div>
+        <Field label="Monthly Budget Amount">
+          <AmountInput
+            value={amount}
+            onChange={(event) => onAmountChange(event.target.value)}
+            placeholder="0"
+            required
+          />
+        </Field>
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
+          <Button variant="light" onClick={onClose} isDisabled={isSaving}>
+            Cancel
+          </Button>
+          <Button color="primary" type="submit" isLoading={isSaving}>
+            Create Budget
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
 
 function SelectionBox({ isSelected, isIndeterminate = false, label, onChange }) {
   const active = isSelected || isIndeterminate;
-  const activeColor = "var(--color-primary-base, #FF5722)";
 
   return (
     <button
@@ -87,12 +130,7 @@ function SelectionBox({ isSelected, isIndeterminate = false, label, onChange }) 
         event.stopPropagation();
         onChange?.(!isSelected || isIndeterminate);
       }}
-      style={{
-        backgroundColor: active ? activeColor : "transparent",
-        borderColor: active ? activeColor : "rgba(115, 115, 115, 0.7)",
-        color: active ? "#ffffff" : "transparent",
-      }}
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className={`${active ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/70 text-transparent"} flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] border-[1.5px] transition hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
     >
       {isIndeterminate ? (
         <MinusIcon className="h-3.5 w-3.5" strokeWidth={3} />
@@ -103,145 +141,66 @@ function SelectionBox({ isSelected, isIndeterminate = false, label, onChange }) 
   );
 }
 
-function QuickAddModal({
-  open,
-  onClose,
-  wallets,
-  categories,
-  contacts,
-  onDraft,
-}) {
-  const [input, setInput] = useState("");
-  const [isParsing, setIsParsing] = useState(false);
-  const toast = useToast();
-
-  const examples = [
-    "ăn trưa 85k bằng tiền mặt",
-    "nhận lương 20tr vào Techcombank",
-    "chuyển 2tr từ Cash sang Savings",
-  ];
-
-  const handleParse = async (e) => {
-    e.preventDefault();
-    if (!input.trim()) return;
-
-    setIsParsing(true);
-    try {
-      const parsed = await aiService.parseTransaction(input.trim(), {
-        wallets,
-        categories,
-        contacts,
-      });
-      const draft = buildTransactionDraft(parsed, {
-        wallets,
-        categories,
-        contacts,
-      });
-      if (!draft.amount)
-        throw new Error(
-          "AI could not detect an amount. Try adding a clearer number.",
-        );
-      onDraft(draft);
-      setInput("");
-      toast(
-        "AI filled a transaction draft. Review it before saving.",
-        "success",
-      );
-    } catch (err) {
-      toast(err.message || "AI could not parse this transaction.", "error");
-    } finally {
-      setIsParsing(false);
-    }
-  };
-
-  return (
-    <Modal open={open} onClose={onClose} title="AI Quick Add" size="md">
-      <form onSubmit={handleParse} className="p-6 space-y-5">
-        <div className="rounded-3xl border border-primary/20 bg-primary/5 p-4">
-          <p className="text-sm font-semibold text-neutral-900 dark:text-white">
-            Viết như bạn nhắn tin cho chính mình.
-          </p>
-          <p className="mt-1 text-sm text-neutral-500">
-            AI sẽ đọc số tiền, ví, danh mục, ngày và người liên quan, rồi mở
-            form để bạn kiểm tra trước khi lưu.
-          </p>
-        </div>
-
-        <Field label="Transaction sentence">
-          <Textarea
-            autoFocus
-            rows={4}
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder="Ví dụ: ăn phở 55k bằng tiền mặt hôm nay"
-          />
-        </Field>
-
-        <div className="flex flex-wrap gap-2">
-          {examples.map((example) => (
-            <button
-              key={example}
-              type="button"
-              onClick={() => setInput(example)}
-              className="rounded-full border border-neutral-200 bg-white/60 px-3 py-1.5 text-xs text-neutral-600 transition hover:border-primary/40 hover:text-primary dark:border-neutral-700 dark:bg-neutral-900/60 dark:text-neutral-300"
-            >
-              {example}
-            </button>
-          ))}
-        </div>
-
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4 dark:border-neutral-800">
-          <Button variant="light" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button
-            color="primary"
-            type="submit"
-            isLoading={isParsing}
-            startContent={!isParsing && <SparklesIcon className="h-4 w-4" />}
-          >
-            Fill Transaction
-          </Button>
-        </div>
-      </form>
-    </Modal>
-  );
-}
-
-export function TransactionModal({ open, onClose, transaction }) {
+export function TransactionModal({ open, onClose, transaction, onDelete }) {
   const { currency } = useSettingsStore();
   const sym = currency === "VND" ? "₫" : "$";
 
   const isDuplicate = transaction?.intent === "duplicate";
-  const isQuickAdd = transaction?.intent === "quick-add";
   const txData = transaction?.data || transaction || null;
 
-  const [form, setForm] = useState(
-    txData
-      ? {
-          ...txData,
-          amount: txData.amount,
-          walletId: txData.wallet_id || txData.walletId || "",
-          toWalletId: txData.to_wallet_id || txData.toWalletId || "",
-          categoryId: txData.category_id || txData.categoryId || "",
-          contactId: txData.contact_id || txData.contactId || "",
-          tripId: txData.trip_id || txData.tripId || "",
-          isDebt:
-            txData.is_debt !== undefined ? !!txData.is_debt : !!txData.isDebt,
-          date: isDuplicate
-            ? toISODate(new Date())
-            : format(new Date(txData.date || new Date()), "yyyy-MM-dd"),
-        }
-      : getEmptyForm(),
+  const buildFormState = React.useCallback(
+    () =>
+      txData
+        ? {
+            ...txData,
+            amount: txData.amount,
+            walletId: txData.wallet_id || txData.walletId || "",
+            toWalletId: txData.to_wallet_id || txData.toWalletId || "",
+            categoryId: txData.category_id || txData.categoryId || "",
+            contactId: txData.contact_id || txData.contactId || "",
+            tripId: txData.trip_id || txData.tripId || "",
+            linkedTransactionId:
+              txData.linked_transaction_id || txData.linkedTransactionId || "",
+            isDebt:
+              txData.is_debt !== undefined ? !!txData.is_debt : !!txData.isDebt,
+            date: isDuplicate
+              ? toISODate(new Date())
+              : format(new Date(txData.date || new Date()), "yyyy-MM-dd"),
+          }
+        : getEmptyForm(),
+    [isDuplicate, txData],
   );
-  const [splits, setSplits] = useState([]);
-  const [isSplit, setIsSplit] = useState(false);
-  const { create, update, setSplits: saveSplits } = useTransactionMutations();
+  const [form, setForm] = useState(buildFormState);
+  const [quickBudgetOpen, setQuickBudgetOpen] = useState(false);
+  const [quickBudgetAmount, setQuickBudgetAmount] = useState("");
+  const { create, update } = useTransactionMutations();
+  const { create: createBudget } = useBudgetMutations();
   const { data: wallets = [] } = useWallets();
   const { data: categoryTree = [] } = useCategories();
   const { data: contacts = [] } = useContacts();
   const { data: trips = [] } = useTrips();
+  // Contact is "who this transaction's counterparty is" (who I paid / who paid
+  // me), not a settlement key - the expense side is often paid to a vendor
+  // while the income side comes back from individual people repaying their
+  // share, so linking must search across all expenses, not just same-contact
+  // ones.
+  const canLinkRepayment = form.type === "income";
+  const { data: linkableExpenses = [] } = useAllTransactions(
+    { type: "expense" },
+    { enabled: canLinkRepayment },
+  );
   const toast = useToast();
+  const parsedFormDate = useMemo(() => {
+    try {
+      return form.date ? parseISO(form.date) : new Date();
+    } catch {
+      return new Date();
+    }
+  }, [form.date]);
+  const budgetMonth = getMonth(parsedFormDate) + 1;
+  const budgetYear = getYear(parsedFormDate);
+  const { data: budgets = [] } = useBudgets({ month: budgetMonth, year: budgetYear });
+  const { data: goals = [] } = useGoals({ excludeStatus: "archived" });
 
   // Detect if selected category belongs to "Du lịch" tree
   const isTravelCategory = useMemo(() => {
@@ -283,91 +242,151 @@ export function TransactionModal({ open, onClose, transaction }) {
     return flat;
   }, [categoryTree]);
 
-  const isEdit = !!txData?.id && !isDuplicate && !isQuickAdd;
+  const isEdit = !!txData?.id && !isDuplicate;
+  const activeBudget = useMemo(
+    () =>
+      form.type === "expense"
+        ? budgets.find(
+            (budget) =>
+              (budget.category_id || budget.category?.id) === form.categoryId,
+          ) || null
+        : null,
+    [budgets, form.categoryId, form.type],
+  );
+  const hasBudgetOpportunity =
+    form.type === "expense" && !!form.categoryId && !activeBudget;
+  const activeBudgetPercent = useMemo(() => {
+    if (!activeBudget) return 0;
+    const amount = Number(activeBudget.amount || 0);
+    const spent = Number(activeBudget.spent || 0);
+    return amount > 0 ? Math.round((spent / amount) * 100) : 0;
+  }, [activeBudget]);
+  const linkedGoals = useMemo(
+    () =>
+      goals.filter(
+        (goal) => goal.walletId && goal.walletId === form.walletId && goal.status !== "archived",
+      ),
+    [form.walletId, goals],
+  );
+  useEffect(() => {
+    setForm(buildFormState());
+  }, [buildFormState]);
+
+  useEffect(() => {
+    if (!isTravelCategory && form.tripId) {
+      setForm((prev) => ({ ...prev, tripId: "" }));
+    }
+  }, [form.tripId, isTravelCategory]);
+
+  useEffect(() => {
+    if (form.type !== "transfer" && form.toWalletId) {
+      setForm((prev) => ({ ...prev, toWalletId: "" }));
+    }
+  }, [form.toWalletId, form.type]);
+
+  useEffect(() => {
+    if (!canLinkRepayment && form.linkedTransactionId) {
+      setForm((prev) => ({ ...prev, linkedTransactionId: "" }));
+    }
+  }, [canLinkRepayment, form.linkedTransactionId]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      let saved;
-      if (isEdit) {
-        saved = await update.mutateAsync({ id: txData.id, ...form });
-      } else {
-        saved = await create.mutateAsync(form);
+      const parsedAmount = parseMoneyInput(form.amount);
+      if (parsedAmount <= 0) {
+        throw new Error("Amount must be greater than 0.");
       }
-      if (isSplit && splits.length > 0)
-        await saveSplits.mutateAsync({ id: saved.id, splits });
+      if (!form.walletId) {
+        throw new Error("Please choose a wallet.");
+      }
+      if (form.type !== "transfer" && !form.categoryId) {
+        throw new Error("Please choose a category.");
+      }
+      if (
+        form.type === "transfer" &&
+        (!form.toWalletId || form.toWalletId === form.walletId)
+      ) {
+        throw new Error("Please choose a different destination wallet.");
+      }
+
+      if (isEdit) {
+        await update.mutateAsync({
+          id: txData.id,
+          ...form,
+          contactId: form.contactId === OTHER_VALUE ? "" : form.contactId,
+        });
+      } else {
+        await create.mutateAsync({
+          ...form,
+          contactId: form.contactId === OTHER_VALUE ? "" : form.contactId,
+        });
+      }
       toast(`Transaction ${isEdit ? "updated" : "created"}!`, "success");
       onClose();
     } catch (err) {
-      toast(
-        err.response?.data?.error?.message || "Error saving transaction",
-        "error",
-      );
+      toast(getErrorMessage(err), "error");
     }
   };
 
   const handleFormChange = (field, value) =>
     setForm((p) => ({ ...p, [field]: value }));
 
+  const handleQuickBudgetCreate = async (event) => {
+    event.preventDefault();
+    try {
+      await createBudget.mutateAsync({
+        categoryId: form.categoryId,
+        amount: quickBudgetAmount || form.amount,
+        period: "monthly",
+        rollover: false,
+        startDate: `${budgetYear}-${String(budgetMonth).padStart(2, "0")}-01`,
+      });
+      toast("Budget created for this category!", "success");
+      setQuickBudgetOpen(false);
+      setQuickBudgetAmount("");
+    } catch (err) {
+      toast(getErrorMessage(err, "Error creating budget"), "error");
+    }
+  };
+
+  const isSaving = create.isPending || update.isPending;
+  const hasExtraDetails =
+    !!form.contactId || !!form.tripId || !!form.linkedTransactionId;
+  const budgetTone =
+    activeBudgetPercent > 90 ? "danger" : activeBudgetPercent > 75 ? "warning" : "success";
+
   return (
     <Modal
       open={open}
       onClose={onClose}
-      title={
-        isEdit
-          ? "Edit Transaction"
-          : isQuickAdd
-            ? "Review AI Transaction"
-            : "New Transaction"
-      }
+      title={isEdit ? "Edit transaction" : isDuplicate ? "Duplicate transaction" : "New transaction"}
       size="lg"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label={`Amount (${sym})`}>
-            <AmountInput
-              placeholder={currency === "VND" ? "0 ₫" : "0.00"}
-              value={form.amount}
-              onChange={(e) => handleFormChange("amount", e.target.value)}
-              required
-            />
-          </Field>
-          <Field label="Type">
-            <Select
-              selectedKeys={[form.type]}
-              onSelectionChange={(keys) =>
-                handleFormChange("type", Array.from(keys)[0])
-              }
-              variant="flat"
-            >
-              <SelectItem key="expense" textValue="Expense">
-                Expense
-              </SelectItem>
-              <SelectItem key="income" textValue="Income">
-                Income
-              </SelectItem>
-              <SelectItem key="transfer" textValue="Transfer">
-                Transfer
-              </SelectItem>
-            </Select>
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Date">
-            <CustomDatePicker
-              value={form.date}
-              onChange={(val) => handleFormChange("date", val)}
-            />
-          </Field>
-          <Field label="Wallet">
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <TypeSwitch value={form.type} onChange={(type) => handleFormChange("type", type)} />
+
+        <Field label={`Amount (${sym})`}>
+          <AmountInput
+            placeholder="0"
+            size="lg"
+            classNames={{
+              inputWrapper: "h-16 px-4",
+              input: "text-3xl font-semibold tabular-nums tracking-tight placeholder:font-normal",
+            }}
+            value={form.amount}
+            onChange={(e) => handleFormChange("amount", e.target.value)}
+            required
+          />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={form.type === "transfer" ? "From wallet" : "Wallet"}>
             <Autocomplete
-              placeholder="Search wallet..."
+              placeholder="Choose wallet"
               defaultFilter={viFilter}
               selectedKey={form.walletId || null}
-              onSelectionChange={(key) =>
-                handleFormChange("walletId", key || "")
-              }
-              variant="flat"
+              onSelectionChange={(key) => handleFormChange("walletId", key || "")}
               isRequired
             >
               {wallets.map((a) => (
@@ -377,17 +396,21 @@ export function TransactionModal({ open, onClose, transaction }) {
               ))}
             </Autocomplete>
           </Field>
+          <Field label="Date">
+            <CustomDatePicker
+              value={form.date}
+              onChange={(val) => handleFormChange("date", val)}
+            />
+          </Field>
         </div>
-        {form.type === "transfer" && (
-          <Field label="To Wallet">
+
+        {form.type === "transfer" ? (
+          <Field label="To wallet">
             <Autocomplete
-              placeholder="Search destination..."
+              placeholder="Choose destination"
               defaultFilter={viFilter}
               selectedKey={form.toWalletId || null}
-              onSelectionChange={(key) =>
-                handleFormChange("toWalletId", key || "")
-              }
-              variant="flat"
+              onSelectionChange={(key) => handleFormChange("toWalletId", key || "")}
               isRequired
             >
               {wallets
@@ -399,32 +422,62 @@ export function TransactionModal({ open, onClose, transaction }) {
                 ))}
             </Autocomplete>
           </Field>
-        )}
-        <Field label="Category">
-          <Autocomplete
-            placeholder="Search category..."
-            defaultFilter={viFilter}
-            selectedKey={form.categoryId || null}
-            onSelectionChange={(key) =>
-              handleFormChange("categoryId", key || "")
-            }
-            variant="flat"
-          >
-            {flatCats.map((cat) => (
-              <AutocompleteItem key={cat.id} textValue={cat.name}>
-                {cat.label}
-              </AutocompleteItem>
-            ))}
-          </Autocomplete>
-        </Field>
-        {isTravelCategory && (
-          <Field label="Chuyến đi 🗺">
+        ) : (
+          <Field label="Category">
             <Autocomplete
-              placeholder="Chọn chuyến đi..."
+              placeholder="Choose category"
+              defaultFilter={viFilter}
+              selectedKey={form.categoryId || null}
+              onSelectionChange={(key) => handleFormChange("categoryId", key || "")}
+            >
+              {flatCats.map((cat) => (
+                <AutocompleteItem key={cat.id} textValue={cat.name}>
+                  {cat.label}
+                </AutocompleteItem>
+              ))}
+            </Autocomplete>
+          </Field>
+        )}
+
+        {activeBudget && (
+          <div className="rounded-2xl bg-muted p-3.5">
+            <div className="flex items-center justify-between gap-3 text-xs">
+              <span className="font-medium text-foreground">
+                {activeBudget.category?.name || "Category"} budget
+              </span>
+              <span className="tabular-nums text-muted-foreground">
+                {Number(activeBudget.spent || 0).toLocaleString()} / {Number(activeBudget.amount || 0).toLocaleString()} {sym} · {activeBudgetPercent}%
+              </span>
+            </div>
+            <Progress value={Math.min(activeBudgetPercent, 100)} color={budgetTone} size="sm" className="mt-2" aria-label="Budget used" />
+          </div>
+        )}
+        {hasBudgetOpportunity && (
+          <div className="flex items-center justify-between gap-3 rounded-2xl bg-warning/10 p-3.5">
+            <p className="text-xs text-foreground">
+              No budget for this category in {format(parsedFormDate, "MMMM yyyy")}.
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              color="warning"
+              variant="flat"
+              onPress={() => {
+                setQuickBudgetAmount(form.amount || "");
+                setQuickBudgetOpen(true);
+              }}
+            >
+              Create budget
+            </Button>
+          </div>
+        )}
+        {isTravelCategory && (
+          <Field label="Trip">
+            <Autocomplete
+              placeholder="Choose trip"
               defaultFilter={viFilter}
               selectedKey={form.tripId || null}
               onSelectionChange={(key) => handleFormChange("tripId", key || "")}
-              variant="flat"
             >
               {trips.map((trip) => (
                 <AutocompleteItem key={trip.id} textValue={trip.name}>
@@ -434,138 +487,155 @@ export function TransactionModal({ open, onClose, transaction }) {
             </Autocomplete>
           </Field>
         )}
-        <Field label="For Who (Contact)">
-          <Autocomplete
-            placeholder="Search contact..."
-            defaultFilter={viFilter}
-            selectedKey={form.contactId || null}
-            onSelectionChange={(key) =>
-              handleFormChange("contactId", key || "")
-            }
-            variant="flat"
-          >
-            {contacts.map((c) => (
-              <AutocompleteItem key={c.id} textValue={c.name}>
-                {c.name}
-              </AutocompleteItem>
-            ))}
-          </Autocomplete>
-          {form.contactId && (
-            <div className="flex items-center gap-2 mt-2">
-              <input
-                type="checkbox"
-                id="isDebt"
-                checked={form.isDebt}
-                onChange={(e) => handleFormChange("isDebt", e.target.checked)}
-                className="rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
-              />
-              <label htmlFor="isDebt" className="text-sm text-neutral-500">
-                Record as Debt
-              </label>
-            </div>
-          )}
-        </Field>
-        <Field label="Description">
+
+        <Field label="Note">
           <Textarea
-            placeholder="Optional note..."
+            placeholder="What was it for?"
             value={form.description || ""}
             onChange={(e) => handleFormChange("description", e.target.value)}
-            rows={2}
+            rows={3}
+            inputClassName="min-h-24 text-base leading-relaxed"
           />
         </Field>
 
-        <div className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            id="split"
-            checked={isSplit}
-            onChange={(e) => setIsSplit(e.target.checked)}
-            className="rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
-          />
-          <label htmlFor="split" className="text-sm text-neutral-500">
-            Split transaction
-          </label>
-        </div>
-
-        {isSplit && (
-          <div className="space-y-2 p-3 rounded-xl bg-neutral-100/50 dark:bg-neutral-800/50 border border-neutral-200 dark:border-neutral-700">
-            <p className="text-xs font-medium text-neutral-500 mb-2">
-              Splits (must sum to total)
-            </p>
-            {splits.map((s, i) => (
-              <div key={i} className="flex gap-2 items-center">
+        <details className="group rounded-2xl bg-muted" open={hasExtraDetails || undefined}>
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
+            More details
+            <span className="text-xs font-normal text-muted-foreground">
+              Contact, debt{canLinkRepayment ? ", repayment" : ""}
+              <span className="ml-1 inline-block transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
+            </span>
+          </summary>
+          <div className="space-y-4 px-4 pb-4">
+            <Field label="For who (contact)">
+              <Autocomplete
+                placeholder="Choose contact"
+                defaultFilter={viFilter}
+                selectedKey={form.contactId || null}
+                onSelectionChange={(key) => handleFormChange("contactId", key || "")}
+              >
+                <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
+                  Khác
+                </AutocompleteItem>
+                {contacts.map((c) => (
+                  <AutocompleteItem key={c.id} textValue={c.name}>
+                    {c.name}
+                  </AutocompleteItem>
+                ))}
+              </Autocomplete>
+              {form.contactId && form.contactId !== OTHER_VALUE && (
+                <label htmlFor="isDebt" className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-field px-3.5 text-sm">
+                  <input
+                    type="checkbox"
+                    id="isDebt"
+                    checked={form.isDebt}
+                    onChange={(e) => handleFormChange("isDebt", e.target.checked)}
+                    className="h-4 w-4 accent-[var(--primary)]"
+                  />
+                  Record as debt
+                </label>
+              )}
+            </Field>
+            {canLinkRepayment && (
+              <Field label="Repayment for (optional)">
                 <Autocomplete
-                  className="flex-1"
-                  placeholder="Search category..."
+                  placeholder="Choose an earlier expense"
                   defaultFilter={viFilter}
-                  selectedKey={s.categoryId || null}
-                  onSelectionChange={(key) => {
-                    const n = [...splits];
-                    n[i].categoryId = key || "";
-                    setSplits(n);
-                  }}
-                  variant="flat"
-                  size="sm"
+                  selectedKey={form.linkedTransactionId || null}
+                  onSelectionChange={(key) => handleFormChange("linkedTransactionId", key || "")}
                 >
-                  {flatCats.map((c) => (
-                    <AutocompleteItem key={c.id} textValue={c.name}>
-                      {c.label}
+                  {linkableExpenses.map((expense) => (
+                    <AutocompleteItem key={expense.id} textValue={expense.description || "Expense"}>
+                      {`${format(new Date(expense.date), "MMM d")} • ${Number(expense.amount).toLocaleString()} ${sym} • ${expense.description || "Expense"}`}
                     </AutocompleteItem>
                   ))}
                 </Autocomplete>
-                <AmountInput
-                  className="w-32"
-                  placeholder="0.00"
-                  value={s.amount}
-                  onChange={(e) => {
-                    const n = [...splits];
-                    n[i].amount = e.target.value;
-                    setSplits(n);
-                  }}
-                />
-                <Button
-                  isIconOnly
-                  size="sm"
-                  variant="light"
-                  color="danger"
-                  onClick={() => setSplits(splits.filter((_, j) => j !== i))}
-                >
-                  ✕
-                </Button>
-              </div>
-            ))}
-            <Button
-              type="button"
-              variant="light"
-              size="sm"
-              color="primary"
-              onClick={() =>
-                setSplits([...splits, { categoryId: "", amount: "" }])
-              }
-            >
-              + Add split
-            </Button>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Money coming back from an earlier expense (a loan repaid, a
+                  shared bill settled). Linking it keeps spending reports from
+                  counting it twice.
+                </p>
+              </Field>
+            )}
+          </div>
+        </details>
+
+        {linkedGoals.length > 0 && (
+          <div className="rounded-2xl bg-success/10 p-3.5">
+            <p className="text-xs font-medium text-foreground">Goals funded by this wallet</p>
+            <ul className="mt-2 space-y-1">
+              {linkedGoals.map((goal) => (
+                <li key={goal.id} className="flex items-center justify-between gap-3 text-xs">
+                  <span className="truncate">{goal.name}</span>
+                  <span className="shrink-0 tabular-nums text-muted-foreground">{Number(goal.percentage || 0)}%</span>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
 
-        <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
-          <Button variant="light" onClick={onClose}>
+        <div className="sticky bottom-0 -mx-5 flex gap-2 border-t border-border bg-popover px-5 pt-3 pb-1 sm:-mx-6 sm:px-6">
+          {isEdit && onDelete && (
+            <Button
+              isIconOnly
+              color="danger"
+              variant="flat"
+              aria-label="Delete transaction"
+              title="Delete transaction"
+              onPress={() => onDelete(txData.id)}
+              isDisabled={isSaving}
+            >
+              <TrashIcon className="h-5 w-5" />
+            </Button>
+          )}
+          <Button variant="light" className="ml-auto hidden sm:inline-flex" onPress={onClose} isDisabled={isSaving}>
             Cancel
           </Button>
-          <Button
-            color="primary"
-            type="submit"
-            isLoading={create.isPending || update.isPending}
-          >
-            {isEdit
-              ? "Save Changes"
-              : isDuplicate
-                ? "Duplicate Transaction"
-                : "Add Transaction"}
+          <Button color="primary" type="submit" size="lg" className="flex-1 sm:h-10 sm:flex-none sm:text-sm" isLoading={isSaving}>
+            {isEdit ? "Save changes" : isDuplicate ? "Duplicate" : "Add transaction"}
           </Button>
         </div>
       </form>
+      {quickBudgetOpen && (
+        <QuickBudgetModal
+          open
+          onClose={() => setQuickBudgetOpen(false)}
+          categoryName={flatCats.find((category) => category.id === form.categoryId)?.name}
+          amount={quickBudgetAmount}
+          onAmountChange={setQuickBudgetAmount}
+          onSubmit={handleQuickBudgetCreate}
+          isSaving={createBudget.isPending}
+        />
+      )}
     </Modal>
+  );
+}
+
+const TYPE_OPTIONS = [
+  { key: "expense", label: "Expense", active: "bg-raised text-destructive shadow-sm dark:text-red-400" },
+  { key: "income", label: "Income", active: "bg-raised text-success shadow-sm dark:text-green-400" },
+  { key: "transfer", label: "Transfer", active: "bg-raised text-foreground shadow-sm" },
+];
+
+function TypeSwitch({ value, onChange }) {
+  return (
+    <div role="radiogroup" aria-label="Transaction type" className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+      {TYPE_OPTIONS.map((option) => {
+        const checked = value === option.key;
+        return (
+          <button
+            key={option.key}
+            type="button"
+            role="radio"
+            aria-checked={checked}
+            onClick={() => onChange(option.key)}
+            className={`h-10 rounded-full text-sm font-medium transition-colors ${checked ? option.active : "text-muted-foreground hover:text-foreground"}`}
+          >
+            {option.label}
+          </button>
+        );
+      })}
+    </div>
   );
 }
 
@@ -590,8 +660,23 @@ function collectCategoryAndDescendantIds(categories, selectedId) {
   return selectedNode ? collectIds(selectedNode) : [selectedId];
 }
 
+function buildFiltersFromLocation(location) {
+  const searchParams = new URLSearchParams(location.search);
+  return {
+    type: searchParams.get("type") || "all",
+    search: searchParams.get("search") || "",
+    walletId: searchParams.get("wallet_id") || "all",
+    categoryId: searchParams.get("category_id") || searchParams.get("categoryId") || "all",
+    contactId: searchParams.get("contact_id") || "all",
+    sortDate: searchParams.get("sortDate") || TRANSACTION_SORT_MODES.NEWEST,
+    dateFrom: searchParams.get("date_from") || "",
+    dateTo: searchParams.get("date_to") || "",
+  };
+}
+
 const MIXED_VALUE = "__mixed__";
 const NONE_VALUE = "__none__";
+const OTHER_VALUE = "__other__";
 
 function getCommonValue(rows, getValue) {
   if (rows.length === 0) return "";
@@ -648,7 +733,7 @@ function BulkEditModal({
   const buildPatch = () => {
     const patch = {};
     if (touchedFields.has("amount") && form.amount !== "") {
-      patch.amount = parseFloat(form.amount);
+      patch.amount = parseMoneyInput(form.amount);
     }
     if (touchedFields.has("type")) {
       patch.type = form.type;
@@ -706,12 +791,12 @@ function BulkEditModal({
       )}
       size="lg"
     >
-      <form onSubmit={handleSubmit} className="p-6 space-y-4">
+      <form onSubmit={handleSubmit} className="pb-4 space-y-4">
         <div className="rounded-3xl border border-amber-400/20 bg-amber-400/10 p-4">
-          <p className="text-sm font-semibold text-neutral-900 dark:text-white">
+          <p className="text-sm font-semibold text-foreground">
             {t("transactions.bulkEditRule")}
           </p>
-          <p className="mt-1 text-sm text-neutral-500">
+          <p className="mt-1 text-sm text-muted-foreground">
             {t("transactions.bulkEditRuleDesc")}
           </p>
         </div>
@@ -937,7 +1022,7 @@ function BulkEditModal({
           {mixedHint("description")}
         </Field>
 
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button variant="light" onPress={onClose}>
             {t("common.cancel")}
           </Button>
@@ -959,23 +1044,29 @@ function BulkEditModal({
 }
 
 export function Transactions() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [page, setPage] = useState(1);
   const [selectedRowKeys, setSelectedRowKeys] = useState(new Set([]));
   const [bulkEditOpen, setBulkEditOpen] = useState(false);
-  const [filters, setFilters] = useState({
-    type: "all",
-    search: "",
-    walletId: "all",
-    categoryId: "all",
-    contactId: "all",
-    sortDate: "newest",
-  });
+  const [filters, setFilters] = useState(() => buildFiltersFromLocation(location));
+  // Re-sync filters when the URL query changes (e.g. a Dashboard link while
+  // this page is open). Adjusting state during render avoids an extra effect pass.
+  const [syncedSearch, setSyncedSearch] = useState(location.search);
+  if (syncedSearch !== location.search) {
+    setSyncedSearch(location.search);
+    setFilters(buildFiltersFromLocation(location));
+    setPage(1);
+  }
   const [modal, setModal] = useState(null); // null | 'new' | transaction
-  const [quickAddOpen, setQuickAddOpen] = useState(false);
   const [confirmDel, setConfirmDel] = useState(null);
   const [confirmBulkDel, setConfirmBulkDel] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const toast = useToast();
   const t = useT();
+  const routeDraftTransaction = location.state?.openTransaction || null;
+  const activeModal = modal || routeDraftTransaction;
+
 
   const updateFilter = (k, v) => {
     setFilters((prev) => ({ ...prev, [k]: v }));
@@ -1005,6 +1096,8 @@ export function Transactions() {
     ...(filters.type !== "all" && { type: filters.type }),
     ...(filters.search && { search: filters.search }),
     ...(filters.walletId !== "all" && { wallet_id: filters.walletId }),
+    ...(filters.dateFrom && { date_from: filters.dateFrom }),
+    ...(filters.dateTo && { date_to: filters.dateTo }),
     ...(selectedCategoryIds.length > 0 && { category_ids: selectedCategoryIds }),
     ...(filters.contactId !== "all" && { contact_id: filters.contactId }),
     sortDate: filters.sortDate,
@@ -1148,17 +1241,6 @@ export function Transactions() {
     window.open("/api/export/transactions/csv", "_blank");
   };
 
-  const columns = [
-    { name: "SELECT", uid: "select" },
-    { name: "DATE", uid: "date" },
-    { name: "WALLET", uid: "wallet" },
-    { name: "TYPE/AMOUNT", uid: "amount" },
-    { name: "CATEGORY", uid: "category" },
-    { name: "CONTACT", uid: "contact" },
-    { name: "DESCRIPTION", uid: "description" },
-    { name: "ACTIONS", uid: "actions" },
-  ];
-
   const renderCell = React.useCallback((tx, columnKey) => {
     const cellValue = tx[columnKey];
 
@@ -1174,10 +1256,10 @@ export function Transactions() {
       case "date":
         return (
           <div className="flex flex-col">
-            <p className="text-bold text-sm text-neutral-900 dark:text-white">
+            <p className="text-sm font-medium text-foreground">
               {format(parseISO(tx.date), "MMM d, yyyy")}
             </p>
-            <p className="text-bold text-xs text-neutral-500 capitalize">
+            <p className="text-xs text-muted-foreground capitalize">
               {format(parseISO(tx.date), "EEEE")}
             </p>
           </div>
@@ -1185,11 +1267,11 @@ export function Transactions() {
       case "wallet":
         return (
           <div className="flex flex-col">
-            <p className="text-bold text-sm text-neutral-900 dark:text-white">
+            <p className="text-sm text-foreground">
               {tx.wallet?.name || "—"}
             </p>
             {tx.type === "transfer" && tx.to_wallet && (
-              <p className="text-bold text-xs text-neutral-500">
+              <p className="text-xs text-muted-foreground">
                 → {tx.to_wallet.name}
               </p>
             )}
@@ -1199,29 +1281,23 @@ export function Transactions() {
         return <AmountDisplay amount={Number(tx.amount)} type={tx.type} />;
       case "category":
         return (
-          <Chip
-            variant="flat"
-            size="sm"
-            style={{
-              backgroundColor: tx.category?.color + "20",
-              color: tx.category?.color,
-            }}
-          >
-            {tx.category?.name || "Uncategorized"}
-          </Chip>
+          <span className="inline-flex items-center gap-2 text-sm">
+            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: tx.category?.color || "var(--muted-foreground)" }} />
+            <span className="truncate">{tx.category?.name || "Uncategorized"}</span>
+          </span>
         );
       case "contact":
         return (
           <div className="flex items-center gap-2">
             <span className="text-sm">{tx.contact?.name || "—"}</span>
             {tx.is_debt && (
-              <Chip
-                size="xs"
-                color="primary"
-                variant="solid"
-                className="h-4 text-[9px]"
-              >
-                DEBT
+              <Chip size="sm" color="primary" className="h-5">
+                Debt
+              </Chip>
+            )}
+            {tx.linked_transaction_id && (
+              <Chip size="sm" color="success" className="h-5">
+                Repayment
               </Chip>
             )}
           </div>
@@ -1229,7 +1305,7 @@ export function Transactions() {
       case "description":
         return (
           <p
-            className="text-sm text-neutral-500 max-w-[200px] truncate"
+            className="text-sm text-muted-foreground max-w-[220px] truncate"
             title={tx.description}
           >
             {tx.description || "—"}
@@ -1245,7 +1321,7 @@ export function Transactions() {
                 variant="light"
                 onClick={() => setModal({ intent: "edit", data: tx })}
               >
-                <PencilIcon className="h-4 w-4 text-neutral-400" />
+                <PencilIcon className="h-4 w-4 text-muted-foreground" />
               </Button>
             </Tooltip>
             <Tooltip content="Duplicate">
@@ -1255,7 +1331,7 @@ export function Transactions() {
                 variant="light"
                 onClick={() => setModal({ intent: "duplicate", data: tx })}
               >
-                <DocumentDuplicateIcon className="h-4 w-4 text-neutral-400" />
+                <DocumentDuplicateIcon className="h-4 w-4 text-muted-foreground" />
               </Button>
             </Tooltip>
             <Tooltip color="danger" content="Delete">
@@ -1266,7 +1342,7 @@ export function Transactions() {
                 color="danger"
                 onClick={() => setConfirmDel(tx.id)}
               >
-                <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-destructive" />
               </Button>
             </Tooltip>
           </div>
@@ -1276,283 +1352,339 @@ export function Transactions() {
     }
   }, [toggleRowSelection]);
 
+  const columns = useMemo(
+    () =>
+      [
+        { id: "select", size: 56 },
+        { id: "date", header: "Date", size: 140 },
+        { id: "wallet", header: "Wallet", size: 120 },
+        { id: "amount", header: "Type / Amount", size: 150 },
+        { id: "category", header: "Category", size: 150 },
+        { id: "contact", header: "Contact", size: 150 },
+        { id: "description", header: "Description" },
+        { id: "actions", header: "Actions", size: 96 },
+      ].map((col) => ({
+        ...col,
+        header:
+          col.id === "select"
+            ? () => (
+                <SelectionBox
+                  label="Select all visible transactions"
+                  isSelected={allVisibleSelected}
+                  isIndeterminate={someVisibleSelected}
+                  onChange={toggleVisibleSelection}
+                />
+              )
+            : col.header,
+        cell: ({ row }) => renderCell(row.original, col.id),
+      })),
+    [allVisibleSelected, someVisibleSelected, toggleVisibleSelection, renderCell],
+  );
+
+  const handleModalClose = React.useCallback(() => {
+    setModal(null);
+    if (routeDraftTransaction) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
+  }, [location.pathname, navigate, routeDraftTransaction]);
+
+  const activeFilterCount = ["type", "walletId", "categoryId", "contactId"].filter(
+    (key) => filters[key] && filters[key] !== "all",
+  ).length;
+  const dayGroups = useMemo(() => {
+    const groups = [];
+    txs.forEach((tx) => {
+      const key = tx.date?.slice(0, 10);
+      const last = groups[groups.length - 1];
+      if (last && last.key === key) last.items.push(tx);
+      else groups.push({ key, items: [tx] });
+    });
+    return groups;
+  }, [txs]);
+
   return (
-    <div className="p-4 md:p-8 space-y-6 max-w-[1400px] mx-auto animate-in fade-in duration-500">
-      {/* Header Section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-black tracking-tight text-neutral-900 dark:text-white">
-            Transactions
-          </h1>
-          <p className="text-neutral-500">Manage and track your cash flow</p>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant="bordered"
-            startContent={<ArrowDownTrayIcon className="h-4 w-4" />}
-            onClick={handleExport}
-          >
-            Export CSV
-          </Button>
-          <Button
-            variant="bordered"
-            startContent={<SparklesIcon className="h-4 w-4" />}
-            onClick={() => setQuickAddOpen(true)}
-          >
-            AI Quick Add
-          </Button>
-          <Button
-            color="primary"
-            startContent={<PlusIcon className="h-4 w-4" />}
-            onClick={() => setModal("new")}
-          >
-            Add Transaction
-          </Button>
-        </div>
-      </div>
-
-      {/* Glassmorphic Filters Card */}
-      <div className="glass-card backdrop-blur-xl rounded-3xl p-6 shadow-sm space-y-4">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Input
-            isClearable
-            placeholder="Search description..."
-            startContent={
-              <MagnifyingGlassIcon className="h-4 w-4 text-neutral-400" />
-            }
-            value={filters.search}
-            onValueChange={(v) => updateFilter("search", v)}
-            variant="flat"
-          />
-          <Select
-            placeholder="Transaction Type"
-            selectedKeys={[filters.type]}
-            onSelectionChange={(keys) =>
-              updateFilter("type", Array.from(keys)[0])
-            }
-            variant="flat"
-          >
-            <SelectItem key="all">All Types</SelectItem>
-            <SelectItem key="income">Income</SelectItem>
-            <SelectItem key="expense">Expense</SelectItem>
-            <SelectItem key="transfer">Transfer</SelectItem>
-          </Select>
-          <Select
-            placeholder="Sort By"
-            selectedKeys={[filters.sortDate]}
-            onSelectionChange={(keys) =>
-              updateFilter("sortDate", Array.from(keys)[0])
-            }
-            variant="flat"
-          >
-            <SelectItem key="newest">Newest First</SelectItem>
-            <SelectItem key="oldest">Oldest First</SelectItem>
-          </Select>
-        </div>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <Autocomplete
-            placeholder="Search Wallets..."
-            defaultFilter={viFilter}
-            selectedKey={filters.walletId === "all" ? null : filters.walletId}
-            onSelectionChange={(key) => updateFilter("walletId", key || "all")}
-            variant="flat"
-          >
-            <AutocompleteItem key="all" textValue="All Wallets">
-              All Wallets
-            </AutocompleteItem>
-            {wallets.map((w) => (
-              <AutocompleteItem key={w.id} textValue={w.name}>
-                {w.name}
-              </AutocompleteItem>
-            ))}
-          </Autocomplete>
-          <Autocomplete
-            placeholder="Search Categories..."
-            defaultFilter={viFilter}
-            selectedKey={
-              filters.categoryId === "all" ? null : filters.categoryId
-            }
-            onSelectionChange={(key) =>
-              updateFilter("categoryId", key || "all")
-            }
-            variant="flat"
-          >
-            <AutocompleteItem key="all" textValue="All Categories">
-              All Categories
-            </AutocompleteItem>
-            {flatCats.map((cat) => (
-              <AutocompleteItem key={cat.id} textValue={cat.name}>
-                {cat.label}
-              </AutocompleteItem>
-            ))}
-          </Autocomplete>
-          <Autocomplete
-            placeholder="Search Contacts..."
-            defaultFilter={viFilter}
-            selectedKey={filters.contactId === "all" ? null : filters.contactId}
-            onSelectionChange={(key) => updateFilter("contactId", key || "all")}
-            variant="flat"
-          >
-            <AutocompleteItem key="all" textValue="All Contacts">
-              All Contacts
-            </AutocompleteItem>
-            {contacts.map((c) => (
-              <AutocompleteItem key={c.id} textValue={c.name}>
-                {c.name}
-              </AutocompleteItem>
-            ))}
-          </Autocomplete>
-        </div>
-      </div>
-
-      {selectedCount > 0 && (
-        <div className="glass-card grid grid-cols-1 gap-4 rounded-3xl border border-primary/20 bg-primary/5 p-4 shadow-sm xl:grid-cols-[1fr_auto] xl:items-center">
-          <div className="min-w-0">
-            <p className="text-sm font-black text-neutral-900 dark:text-white">
-              {t("transactions.selectedCount").replace(
-                "{count}",
-                selectedCount,
-              )}
-            </p>
-            <p className="text-xs font-medium text-neutral-500">
-              {t("transactions.bulkActionHint")}
-            </p>
-          </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-3 md:items-center">
+    <div className="space-y-6">
+      <PageHeader
+        title="Transactions"
+        subtitle="Every expense, income and transfer in one place"
+        actions={
+          <>
+            <Button
+              color="surface"
+              startContent={<ArrowDownTrayIcon className="h-4 w-4" />}
+              onClick={handleExport}
+            >
+              Export
+            </Button>
             <Button
               color="primary"
-              className="w-full whitespace-nowrap px-5 font-bold md:w-auto"
-              startContent={<PencilIcon className="h-4 w-4" />}
-              onPress={() => setBulkEditOpen(true)}
+              className="hidden md:inline-flex"
+              startContent={<PlusIcon className="h-4 w-4" />}
+              onClick={() => setModal("new")}
             >
-              {t("common.edit")}
+              Add transaction
             </Button>
-            <Button
-              variant="bordered"
-              className="w-full whitespace-nowrap px-5 font-bold md:w-auto"
-              isLoading={bulkDuplicate.isPending}
-              startContent={<DocumentDuplicateIcon className="h-4 w-4" />}
-              onPress={handleBulkDuplicate}
-            >
-              {t("transactions.duplicate")}
-            </Button>
-            <Button
-              color="danger"
-              variant="flat"
-              className="w-full whitespace-nowrap px-5 font-bold md:w-auto"
-              isLoading={bulkDelete.isPending}
-              startContent={<TrashIcon className="h-4 w-4" />}
-              onPress={() => setConfirmBulkDel(true)}
-            >
-              {t("common.delete")}
-            </Button>
-          </div>
-        </div>
-      )}
+          </>
+        }
+      />
 
-      {/* Table Section */}
-      <div className="glass-card backdrop-blur-md rounded-3xl overflow-hidden shadow-xl overflow-x-auto">
-        <Table
-          aria-label="Transactions table"
-          removeWrapper
-          className="bg-transparent min-w-[1120px]"
-        >
-          <TableHeader columns={columns}>
-            {(column) => (
-              <TableColumn
-                key={column.uid}
-                className={`bg-neutral-100/50 dark:bg-neutral-800/50 text-muted-foreground font-bold uppercase py-4 ${
-                  column.uid === "select"
-                    ? "w-[56px] min-w-[56px] max-w-[56px] px-4"
-                    : ""
-                }`}
+      <Panel
+        title="All transactions"
+        subtitle={data?.total != null ? `${data.total.toLocaleString()} results` : undefined}
+        actions={
+          <Button
+            size="sm"
+            color="surface"
+            className="md:hidden"
+            startContent={<FunnelIcon className="h-4 w-4" />}
+            aria-expanded={filtersOpen}
+            onPress={() => setFiltersOpen((v) => !v)}
+          >
+            Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
+          </Button>
+        }
+      >
+        <div className="space-y-3 px-1 pb-3">
+          <Input
+            isClearable
+            placeholder="Search description…"
+            aria-label="Search description"
+            startContent={<MagnifyingGlassIcon className="h-4 w-4 text-muted-foreground" />}
+            value={filters.search}
+            onValueChange={(v) => updateFilter("search", v)}
+            classNames={{ inputWrapper: "border-transparent" }}
+          />
+          <div className={`${filtersOpen ? "grid" : "hidden"} grid-cols-1 gap-3 sm:grid-cols-2 md:grid md:grid-cols-3 xl:grid-cols-5`}>
+            <Select
+              aria-label="Transaction type"
+              placeholder="Type"
+              triggerClassName="border-transparent"
+              selectedKeys={[filters.type]}
+              onSelectionChange={(keys) => updateFilter("type", Array.from(keys)[0])}
+            >
+              <SelectItem key="all">All types</SelectItem>
+              <SelectItem key="income">Income</SelectItem>
+              <SelectItem key="expense">Expense</SelectItem>
+              <SelectItem key="transfer">Transfer</SelectItem>
+            </Select>
+            <Autocomplete
+              placeholder="All wallets"
+              aria-label="Filter by wallet"
+              defaultFilter={viFilter}
+              selectedKey={filters.walletId === "all" ? null : filters.walletId}
+              onSelectionChange={(key) => updateFilter("walletId", key || "all")}
+            >
+              {wallets.map((w) => (
+                <AutocompleteItem key={w.id} textValue={w.name}>
+                  {w.name}
+                </AutocompleteItem>
+              ))}
+            </Autocomplete>
+            <Autocomplete
+              placeholder="All categories"
+              aria-label="Filter by category"
+              defaultFilter={viFilter}
+              selectedKey={filters.categoryId === "all" ? null : filters.categoryId}
+              onSelectionChange={(key) => updateFilter("categoryId", key || "all")}
+            >
+              {flatCats.map((cat) => (
+                <AutocompleteItem key={cat.id} textValue={cat.name}>
+                  {cat.label}
+                </AutocompleteItem>
+              ))}
+            </Autocomplete>
+            <Autocomplete
+              placeholder="All contacts"
+              aria-label="Filter by contact"
+              defaultFilter={viFilter}
+              selectedKey={filters.contactId === "all" ? null : filters.contactId}
+              onSelectionChange={(key) => updateFilter("contactId", key || "all")}
+            >
+              {contacts.map((c) => (
+                <AutocompleteItem key={c.id} textValue={c.name}>
+                  {c.name}
+                </AutocompleteItem>
+              ))}
+            </Autocomplete>
+            <Select
+              aria-label="Sort by"
+              placeholder="Sort by"
+              triggerClassName="border-transparent"
+              selectedKeys={[filters.sortDate]}
+              onSelectionChange={(keys) => updateFilter("sortDate", Array.from(keys)[0])}
+            >
+              <SelectItem key={TRANSACTION_SORT_MODES.NEWEST}>Newest first</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.OLDEST}>Oldest first</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_NEWEST}>Recently updated</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_OLDEST}>Least recently updated</SelectItem>
+            </Select>
+          </div>
+
+          {(filters.dateFrom || filters.dateTo) && (
+            <div className="flex items-center justify-between gap-3 rounded-full bg-card py-1.5 pl-4 pr-1.5 text-sm">
+              <span>
+                Showing{" "}
+                <span className="font-medium">
+                  {filters.dateFrom && filters.dateTo
+                    ? format(parseISO(filters.dateFrom), "MMMM yyyy")
+                    : "the selected period"}
+                </span>
+              </span>
+              <Button
+                size="sm"
+                variant="light"
+                onPress={() => {
+                  setFilters((prev) => ({ ...prev, dateFrom: "", dateTo: "" }));
+                  setPage(1);
+                }}
               >
-                {column.uid === "select" ? (
-                  <SelectionBox
-                    label="Select all visible transactions"
-                    isSelected={allVisibleSelected}
-                    isIndeterminate={someVisibleSelected}
-                    onChange={toggleVisibleSelection}
-                  />
-                ) : (
-                  column.name
-                )}
-              </TableColumn>
-            )}
-          </TableHeader>
-          <TableBody
-            items={tableRows}
+                Clear period
+              </Button>
+            </div>
+          )}
+        </div>
+
+        {selectedCount > 0 && (
+          <div className="mb-3 flex flex-col gap-3 rounded-[22px] bg-inverse p-3 pl-5 text-inverse-foreground sm:flex-row sm:items-center sm:justify-between">
+            <div className="min-w-0">
+              <p className="text-sm font-medium">
+                {t("transactions.selectedCount").replace("{count}", selectedCount)}
+              </p>
+              <p className="text-xs text-inverse-foreground/60">{t("transactions.bulkActionHint")}</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" color="primary" startContent={<PencilIcon className="h-4 w-4" />} onPress={() => setBulkEditOpen(true)}>
+                {t("common.edit")}
+              </Button>
+              <Button
+                size="sm"
+                className="bg-white/10 text-inverse-foreground hover:bg-white/15"
+                isLoading={bulkDuplicate.isPending}
+                startContent={<DocumentDuplicateIcon className="h-4 w-4" />}
+                onPress={handleBulkDuplicate}
+              >
+                {t("transactions.duplicate")}
+              </Button>
+              <Button
+                size="sm"
+                color="danger"
+                isLoading={bulkDelete.isPending}
+                startContent={<TrashIcon className="h-4 w-4" />}
+                onPress={() => setConfirmBulkDel(true)}
+              >
+                {t("common.delete")}
+              </Button>
+              <Button size="sm" variant="light" className="text-inverse-foreground hover:bg-white/10" onPress={clearBulkSelection}>
+                Clear
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {/* Desktop: full table */}
+        <div className="hidden overflow-hidden rounded-[22px] bg-card md:block">
+          <DataTable
+            ariaLabel="Transactions table"
+            columns={columns}
+            data={tableRows}
             isLoading={isLoading}
-            loadingContent={<TableSkeleton rows={10} cols={8} />}
-            emptyContent={
+            getRowId={(row) => row.id}
+            isRowSelected={(row) => row.isSelected}
+            minWidth={980}
+            empty={
               <EmptyState
                 icon={ArrowsRightLeftIcon}
                 title="No transactions found"
                 description="Adjust your filters or add a new transaction."
               />
             }
-          >
-            {(item) => (
-              <TableRow
-                key={item.id}
-                className={`border-b border-neutral-200 transition-colors dark:border-neutral-800 ${
-                  item.isSelected
-                    ? "bg-primary/5 dark:bg-primary/10"
-                    : "hover:bg-neutral-100 dark:hover:bg-neutral-800/50"
-                }`}
-              >
-                {(columnKey) => (
-                  <TableCell
-                    className={`py-4 ${
-                      columnKey === "select"
-                        ? "w-[56px] min-w-[56px] max-w-[56px] px-4"
-                        : ""
-                    }`}
-                  >
-                    {renderCell(item, columnKey)}
-                  </TableCell>
-                )}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
-      </div>
-
-      {/* Pagination Section */}
-      {totalPages > 1 && (
-        <div className="flex justify-center md:justify-end pb-8">
-          <Pagination
-            showControls
-            total={totalPages}
-            initialPage={1}
-            page={page}
-            onChange={setPage}
-            color="primary"
-            variant="flat"
           />
         </div>
-      )}
+
+        {/* Phones: list grouped by day; tap a row to edit */}
+        <div className="space-y-3 md:hidden">
+          {isLoading && txs.length === 0 ? (
+            <div className="space-y-2 rounded-[22px] bg-card p-3">
+              {Array.from({ length: 6 }).map((_, i) => (
+                <div key={i} className="h-12 animate-pulse rounded-xl bg-muted" />
+              ))}
+            </div>
+          ) : txs.length === 0 ? (
+            <div className="rounded-[22px] bg-card">
+              <EmptyState
+                icon={ArrowsRightLeftIcon}
+                title="No transactions found"
+                description="Adjust your filters or add a new transaction."
+              />
+            </div>
+          ) : (
+            dayGroups.map((group) => (
+              <section key={group.key} className="rounded-[22px] bg-card p-2">
+                <h3 className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">
+                  {group.key ? format(parseISO(group.key), "EEEE, MMM d") : "No date"}
+                </h3>
+                <ul>
+                  {group.items.map((tx) => (
+                    <li key={tx.id}>
+                      <button
+                        type="button"
+                        onClick={() => setModal({ intent: "edit", data: tx })}
+                        className="flex w-full items-center gap-3 rounded-xl px-2 py-2.5 text-left active:bg-muted"
+                      >
+                        <span
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                          style={{
+                            backgroundColor: (tx.category?.color || "#737373") + "1f",
+                            color: tx.category?.color || "#737373",
+                          }}
+                        >
+                          {tx.type === "transfer" ? (
+                            <ArrowsRightLeftIcon className="h-4 w-4" />
+                          ) : (
+                            <DynamicIcon name={tx.category?.icon} className="h-4 w-4" />
+                          )}
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-medium">
+                            {tx.description || tx.category?.name || (tx.type === "transfer" ? "Transfer" : "Transaction")}
+                          </span>
+                          <span className="block truncate text-xs text-muted-foreground">
+                            {tx.type === "transfer"
+                              ? `${tx.wallet?.name || "—"} → ${tx.to_wallet?.name || "—"}`
+                              : `${tx.category?.name || "Uncategorized"} · ${tx.wallet?.name || "—"}`}
+                            {tx.contact?.name ? ` · ${tx.contact.name}` : ""}
+                          </span>
+                        </span>
+                        <AmountDisplay amount={Number(tx.amount)} type={tx.type} className="shrink-0 text-sm" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))
+          )}
+        </div>
+
+        {totalPages > 1 && (
+          <div className="flex justify-center px-1 pt-3 md:justify-end">
+            <Pagination total={totalPages} page={page} onChange={setPage} />
+          </div>
+        )}
+      </Panel>
 
       {/* Modals */}
-      <QuickAddModal
-        open={quickAddOpen}
-        onClose={() => setQuickAddOpen(false)}
-        wallets={wallets}
-        categories={categoryTree}
-        contacts={contacts}
-        onDraft={(draft) => {
-          setQuickAddOpen(false);
-          setModal({ intent: "quick-add", data: draft });
-        }}
-      />
-      {modal === "new" && (
-        <TransactionModal open onClose={() => setModal(null)} />
+      {activeModal === "new" && (
+        <TransactionModal open onClose={handleModalClose} />
       )}
-      {modal && modal !== "new" && (
+      {activeModal && activeModal !== "new" && (
         <TransactionModal
           open
-          onClose={() => setModal(null)}
-          transaction={modal}
+          onClose={handleModalClose}
+          transaction={activeModal}
+          onDelete={(id) => {
+            handleModalClose();
+            setConfirmDel(id);
+          }}
         />
       )}
       {bulkEditOpen && selectedRows.length > 0 && (

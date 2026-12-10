@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import { Progress } from "@/components/ui/compat";
+import React, { useEffect, useState } from 'react';
 import { 
     PlusIcon, 
     PencilIcon, 
@@ -10,29 +11,22 @@ import {
     BanknotesIcon, 
     CurrencyDollarIcon 
 } from '@heroicons/react/24/outline';
-import { 
-    Button, 
-    Input as HeroInput, 
-    Select as HeroSelect, 
-
-    Skeleton,
-    Tooltip,
-    Modal as HeroModal,
-    ModalContent,
-    ModalHeader,
-    ModalBody,
-    ModalFooter, SelectItem } from "@heroui/react";
+import { Button } from "@/components/ui/compat";
+import { Input as HeroInput } from "@/components/ui/compat";
+import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
+import { Skeleton } from "@/components/ui/compat";
 import { useCalculatedWallets, useWalletMutations } from '@/features/wallets/hooks';
 import { 
     Modal, 
     AmountInput, 
     Field, 
     EmptyState, 
-    ConfirmModal, 
-    useToast 
-, GlassCard } from '@/components/ui';
+    ConfirmModal
+, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
+import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
+import { parseMoneyInput } from '@/lib/money';
 
 const WALLET_TYPES = [
     { value: 'checking', label: 'Checking', icon: WalletIcon },
@@ -45,10 +39,11 @@ const WALLET_TYPES = [
 
 function WalletModal({ open, onClose, wallet }) {
     const isEdit = !!wallet;
-    const [form, setForm] = useState(isEdit
+    const buildFormState = React.useCallback(() => isEdit
         ? { name: wallet.name, type: wallet.type || 'checking', balance: String(wallet.balance ?? 0) }
         : { name: '', type: 'checking', balance: '0' }
-    );
+    , [isEdit, wallet]);
+    const [form, setForm] = useState(buildFormState);
     const { create, update } = useWalletMutations();
     const toast = useToast();
 
@@ -57,15 +52,19 @@ function WalletModal({ open, onClose, wallet }) {
         try {
             const payload = { name: form.name, type: form.type };
             if (isEdit) await update.mutateAsync({ id: wallet.id, ...payload });
-            else await create.mutateAsync({ ...payload, balance: parseFloat(form.balance) || 0 });
+            else await create.mutateAsync({ ...payload, balance: parseMoneyInput(form.balance) });
             toast(`Wallet ${isEdit ? 'updated' : 'created'}!`, 'success');
             onClose();
         } catch (err) { toast(err.message || 'Error', 'error'); }
     };
 
+    useEffect(() => {
+        setForm(buildFormState());
+    }, [buildFormState]);
+
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? `Edit "${wallet.name}"` : 'New Wallet'}>
-            <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <Modal open={open} onClose={onClose} title={isEdit ? `Edit "${wallet.name}"` : 'New wallet'}>
+            <form onSubmit={handleSubmit} className="space-y-5">
                 <HeroInput 
                     label="Wallet Name"
                     placeholder="e.g. Main Checking" 
@@ -92,15 +91,15 @@ function WalletModal({ open, onClose, wallet }) {
                         required={!isEdit}
                     />
                     {isEdit && (
-                        <p className="mt-2 text-xs font-medium text-neutral-500">
+                        <p className="mt-2 text-xs text-muted-foreground">
                             Opening balance is locked after creation; live balance comes from transactions.
                         </p>
                     )}
                 </Field>
 
-                <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
-                    <Button variant="light" onClick={onClose}>Cancel</Button>
-                    <Button color="primary" type="submit" className="font-bold">{isEdit ? 'Save Changes' : 'Create Wallet'}</Button>
+                <div className="flex gap-2 justify-end pt-4 border-t border-border">
+                    <Button variant="light" onClick={onClose} isDisabled={create.isPending || update.isPending}>Cancel</Button>
+                    <Button color="primary" type="submit" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Wallet'}</Button>
                 </div>
             </form>
         </Modal>
@@ -122,7 +121,9 @@ export function Wallets() {
         try {
             await remove.mutateAsync(wallet.id);
             toast('Wallet removed', 'success');
-        } catch { toast('Error deleting wallet', 'error'); }
+        } catch (err) {
+            toast(err instanceof Error && err.message ? err.message : 'Error deleting wallet', 'error');
+        }
         setConfirmDel(null);
     };
 
@@ -135,81 +136,148 @@ export function Wallets() {
         return indexA - indexB;
     });
 
+    const [viewMode, setViewMode] = useViewMode('wallets');
     const totalBalance = wallets.reduce((s, a) => s + Number(a.liveBalance), 0);
+    const assets = wallets.reduce((s, a) => s + Math.max(Number(a.liveBalance), 0), 0);
+    const owed = wallets.reduce((s, a) => s + Math.min(Number(a.liveBalance), 0), 0);
 
     return (
-        <div className="p-4 md:p-8 space-y-8 max-w-[1400px] mx-auto animate-in fade-in duration-500">
-            {/* Header Section */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                <div>
-                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 dark:text-white">Wallets</h1>
-                    <p className="text-neutral-500">Manage your bank accounts, wallets, and cards</p>
-                </div>
-                <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
-                    New Wallet
-                </Button>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                title="Wallets"
+                subtitle="Bank accounts, cash, cards and investments"
+                actions={
+                    <>
+                        <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
+                            New wallet
+                        </Button>
+                    </>
+                }
+            />
 
-            {/* Total Balance Card */}
             {wallets.length > 0 && (
-                <div className="bg-primary text-white p-8 rounded-[2rem] shadow-xl shadow-primary/20 relative overflow-hidden flex flex-col justify-end min-h-[160px]">
-                    <WalletIcon className="absolute -right-8 -top-8 w-48 h-48 opacity-10 rotate-12" />
-                    <p className="text-white/80 font-bold uppercase tracking-widest text-xs mb-1">Total Balance (all wallets)</p>
-                    <h2 className="text-4xl font-black tabular-nums">{fmtMasked(totalBalance)}</h2>
-                    <p className="text-sm font-medium opacity-60 mt-2">{wallets.length} active wallet{wallets.length !== 1 ? 's' : ''}</p>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    <Tile inverse className="col-span-2 flex flex-col justify-between gap-6 sm:col-span-1">
+                        <div className="flex items-center gap-2">
+                            <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><WalletIcon className="h-4 w-4" /></span>
+                            <span className="text-sm font-medium">Total balance</span>
+                        </div>
+                        <div>
+                            <p className="text-xs text-inverse-foreground/60">{wallets.length} active wallet{wallets.length !== 1 ? 's' : ''}</p>
+                            <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight">{fmtMasked(totalBalance)}</p>
+                        </div>
+                    </Tile>
+                    <div className="rounded-[22px] bg-panel p-4 sm:p-5">
+                        <p className="text-sm font-medium">What you own</p>
+                        <p className="mt-4 text-xs text-muted-foreground sm:mt-6">Wallets above zero</p>
+                        <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{fmtMasked(assets)}</p>
+                    </div>
+                    <div className="rounded-[22px] bg-panel p-4 sm:p-5">
+                        <p className="text-sm font-medium">What you owe</p>
+                        <p className="mt-4 text-xs text-muted-foreground sm:mt-6">Below zero</p>
+                        <p className={`mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl ${owed < 0 ? 'text-destructive' : ''}`}>{fmtMasked(owed)}</p>
+                    </div>
                 </div>
             )}
 
-            {/* Wallet Grid */}
             {isLoading ? (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-40 rounded-3xl" />)}
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    {Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-40 rounded-[22px]" />)}
                 </div>
             ) : wallets.length === 0 ? (
-                <EmptyState icon={WalletIcon} title="No wallets yet"
-                    description="Add your checking accounts, credit cards, and cash wallets to start tracking your finances."
-                    action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Add First Wallet</Button>} />
+                <Tile>
+                    <EmptyState icon={WalletIcon} title="No wallets yet"
+                        description="Add your bank accounts, cards and cash to start tracking where your money is."
+                        action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Add first wallet</Button>} />
+                </Tile>
+            ) : viewMode === 'list' ? (
+                <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                    <Tile className="!p-0 overflow-hidden">
+                        <ul className="divide-y divide-border">
+                            {wallets.map(acc => {
+                                const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
+                                const isNegative = Number(acc.liveBalance) < 0;
+                                const Icon = typeInfo.icon;
+                                const share = assets > 0 && !isNegative ? (Number(acc.liveBalance) / assets) * 100 : 0;
+                                return (
+                                    <li key={acc.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary">
+                                            <Icon className="h-4 w-4" />
+                                        </span>
+                                        <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+                                            <p className="truncate font-medium">{acc.name}</p>
+                                            <p className="text-xs text-muted-foreground">{typeInfo.label}</p>
+                                        </div>
+                                        <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
+                                            {share > 0 && (
+                                                <>
+                                                    <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={`${acc.name} share`} />
+                                                    <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${isNegative ? 'text-destructive' : ''}`}>{fmtMasked(acc.liveBalance)}</p>
+                                        <div className="flex shrink-0 gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${acc.name}`} title="Edit" onClick={() => setModal(acc)}>
+                                                <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                            </Button>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${acc.name}`} title="Delete" onClick={() => setConfirmDel(acc)}>
+                                                <TrashIcon className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </Tile>
+                </Panel>
             ) : (
-                <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                    {wallets.map(acc => {
-                        const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
-                        const isNegative = Number(acc.liveBalance) < 0;
-                        const Icon = typeInfo.icon;
-                        
-                        return (
-                            <GlassCard key={acc.id} className="group relative flex flex-col justify-between min-h-[160px]">
-                                <div className="flex items-start justify-between gap-4">
-                                    <div className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0 bg-primary/10 dark:bg-primary/20">
-                                        <Icon className="h-6 w-6 text-primary" />
-                                    </div>
-                                    <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                        <Tooltip content="Edit">
-                                            <Button isIconOnly size="sm" variant="light" onClick={() => setModal(acc)}>
-                                                <PencilIcon className="h-4 w-4 text-neutral-400" />
+                <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        {wallets.map(acc => {
+                            const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
+                            const isNegative = Number(acc.liveBalance) < 0;
+                            const Icon = typeInfo.icon;
+                            const share = assets > 0 && !isNegative ? (Number(acc.liveBalance) / assets) * 100 : 0;
+
+                            return (
+                                <Tile key={acc.id} className="group flex min-h-[168px] flex-col">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary">
+                                                <Icon className="h-5 w-5" />
+                                            </span>
+                                            <div className="min-w-0">
+                                                <h3 className="truncate font-medium leading-tight">{acc.name}</h3>
+                                                <p className="text-xs text-muted-foreground">{typeInfo.label}</p>
+                                            </div>
+                                        </div>
+                                        {/* Always visible on touch screens; revealed on hover/focus with a mouse. */}
+                                        <div className="flex shrink-0 gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${acc.name}`} title="Edit" onClick={() => setModal(acc)}>
+                                                <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                             </Button>
-                                        </Tooltip>
-                                        <Tooltip content="Delete" color="danger">
-                                            <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(acc)}>
-                                                <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${acc.name}`} title="Delete" onClick={() => setConfirmDel(acc)}>
+                                                <TrashIcon className="h-4 w-4" />
                                             </Button>
-                                        </Tooltip>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="mt-4 flex-1">
-                                    <h3 className="font-black text-lg truncate text-neutral-900 dark:text-white leading-tight">{acc.name}</h3>
-                                    <span className="text-xs font-bold text-neutral-500 uppercase tracking-widest mt-1 inline-block opacity-60">
-                                        {typeInfo.label}
-                                    </span>
-                                </div>
-                                <div className="mt-4 pt-4 border-t border-white/20 dark:border-neutral-800/20">
-                                    <p className={`text-2xl font-black tabular-nums ${isNegative ? 'text-danger' : 'text-neutral-900 dark:text-white'}`}>
-                                        {fmtMasked(acc.liveBalance)}
-                                    </p>
-                                </div>
-                            </GlassCard>
-                        );
-                    })}
-                </div>
+                                    <div className="mt-auto pt-6">
+                                        <p className={`truncate text-2xl font-semibold tabular-nums tracking-tight ${isNegative ? 'text-destructive' : ''}`}>
+                                            {fmtMasked(acc.liveBalance)}
+                                        </p>
+                                        {share > 0 && (
+                                            <div className="mt-3 flex items-center gap-2">
+                                                <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={`${acc.name} share`} />
+                                                <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
+                                            </div>
+                                        )}
+                                    </div>
+                                </Tile>
+                            );
+                        })}
+                    </div>
+                </Panel>
             )}
 
             {modal && (
@@ -218,7 +286,7 @@ export function Wallets() {
             <ConfirmModal
                 open={!!confirmDel}
                 title={`Remove "${confirmDel?.name}"?`}
-                description="The wallet will be hidden. Transactions linked to it are preserved."
+                description="The wallet will be hidden from lists and balances. Its past transactions stay in history and still count toward income and expense reports."
                 onConfirm={() => handleDelete(confirmDel)}
                 onCancel={() => setConfirmDel(null)}
             />
