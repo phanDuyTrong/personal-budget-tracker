@@ -13,7 +13,6 @@ import { Skeleton } from "@/components/ui/compat";
 import { Select, SelectItem } from "@/components/ui/compat";
 import { Button } from "@/components/ui/compat";
 import { Chip } from "@/components/ui/compat";
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@/components/ui/compat";
 import {
     WalletIcon,
     BanknotesIcon,
@@ -270,59 +269,37 @@ function BudgetHealthModal({
                                 description="There are no expense transactions for this category in the selected month."
                             />
                         ) : (
-                            <div className="overflow-x-auto rounded-3xl bg-card">
-                                <Table removeWrapper aria-label="Budget health transactions" className="bg-transparent min-w-[900px]">
-                                    <TableHeader>
-                                        <TableColumn className="bg-card py-3 text-xs font-medium">Date</TableColumn>
-                                        <TableColumn className="bg-card py-3 text-xs font-medium">Wallet</TableColumn>
-                                        <TableColumn className="bg-card py-3 text-xs font-medium">Amount</TableColumn>
-                                        <TableColumn className="bg-card py-3 text-xs font-medium">Category</TableColumn>
-                                        <TableColumn className="bg-card py-3 text-xs font-medium">Contact</TableColumn>
-                                        <TableColumn className="bg-card py-3 text-xs font-medium">Description</TableColumn>
-                                    </TableHeader>
-                                    <TableBody items={txRows}>
-                                        {(tx) => (
-                                            <TableRow key={tx.id} className="border-b border-border">
-                                                <TableCell className="py-4">
-                                                    <div className="flex flex-col">
-                                                        <span className="text-sm font-bold text-foreground">
-                                                            {format(new Date(tx.date), 'MMM d, yyyy')}
-                                                        </span>
-                                                        <span className="text-xs text-muted-foreground capitalize">
-                                                            {format(new Date(tx.date), 'EEEE')}
-                                                        </span>
-                                                    </div>
-                                                </TableCell>
-                                                <TableCell className="py-4 text-sm font-bold text-foreground">
-                                                    {tx.wallet?.name || '—'}
-                                                </TableCell>
-                                                <TableCell className="py-4">
-                                                    <AmountDisplay amount={Number(tx.amount)} type="expense" />
-                                                </TableCell>
-                                                <TableCell className="py-4">
-                                                    <Chip
-                                                        variant="flat"
-                                                        size="sm"
-                                                        style={{
-                                                            backgroundColor: (tx.category?.color || '#737373') + '20',
-                                                            color: tx.category?.color || '#737373',
-                                                        }}
-                                                    >
-                                                        {tx.category?.name || 'Uncategorized'}
-                                                    </Chip>
-                                                </TableCell>
-                                                <TableCell className="py-4 text-sm text-muted-foreground">
-                                                    {tx.contact?.name || '—'}
-                                                </TableCell>
-                                                <TableCell className="py-4">
-                                                    <p className="max-w-[220px] truncate text-sm text-muted-foreground" title={tx.description}>
-                                                        {tx.description || '—'}
-                                                    </p>
-                                                </TableCell>
-                                            </TableRow>
-                                        )}
-                                    </TableBody>
-                                </Table>
+                            <div className="overflow-hidden rounded-3xl bg-card">
+                                <div className="flex items-center justify-between border-b border-border px-4 py-3 text-xs text-muted-foreground sm:px-5">
+                                    <span>{txRows.length} transaction{txRows.length === 1 ? '' : 's'}</span>
+                                    <span>Amount</span>
+                                </div>
+                                <ul className="max-h-[52vh] divide-y divide-border overflow-y-auto">
+                                    {txRows.map((tx) => (
+                                        <li key={tx.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
+                                            <div className="hidden w-20 shrink-0 sm:block">
+                                                <p className="text-sm font-medium tabular-nums">{format(new Date(tx.date), 'MMM d')}</p>
+                                                <p className="text-xs text-muted-foreground">{format(new Date(tx.date), 'EEE')}</p>
+                                            </div>
+                                            <span
+                                                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                                                style={{ backgroundColor: (tx.category?.color || '#737373') + '1f', color: tx.category?.color || '#737373' }}
+                                            >
+                                                <DynamicIcon name={tx.category?.icon} className="h-4 w-4" />
+                                            </span>
+                                            <div className="min-w-0 flex-1">
+                                                <p className="truncate text-sm font-medium" title={tx.description || undefined}>
+                                                    {tx.description || tx.category?.name || 'Transaction'}
+                                                </p>
+                                                <p className="truncate text-xs text-muted-foreground">
+                                                    <span className="sm:hidden">{format(new Date(tx.date), 'MMM d')} · </span>
+                                                    {[tx.wallet?.name, tx.contact?.name].filter(Boolean).join(' · ') || '—'}
+                                                </p>
+                                            </div>
+                                            <AmountDisplay amount={Number(tx.amount)} type="expense" className="shrink-0 text-sm" />
+                                        </li>
+                                    ))}
+                                </ul>
                             </div>
                         )}
                     </div>
