@@ -108,13 +108,13 @@ export function Contacts() {
             ) : (
                 <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
                     {filteredContacts.map(contact => (
-                        <div key={contact.id} className="p-5 rounded-2xl relative group flex flex-col bg-white dark:bg-neutral-900 border border-border shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
+                        <div key={contact.id} className="p-5 rounded-2xl relative group flex flex-col bg-card focus-within:ring-2 focus-within:ring-primary/20 transition-all hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
                             <div className="flex items-start justify-between gap-2 mb-3">
                                 <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-primary/10 text-primary dark:bg-primary/20">
                                     <span className="text-lg font-bold">{contact.name.charAt(0).toUpperCase()}</span>
                                 </div>
                                 <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                                    <button onClick={() => setModal(contact)} className="p-1.5 rounded-lg text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors"><PencilIcon className="h-3.5 w-3.5" /></button>
+                                    <button onClick={() => setModal(contact)} className="p-1.5 rounded-lg text-muted-foreground hover:bg-muted hover:text-neutral-900 dark:hover:text-white transition-colors"><PencilIcon className="h-3.5 w-3.5" /></button>
                                     <button onClick={() => setConfirmDel(contact)} className="p-1.5 rounded-lg text-muted-foreground hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors"><TrashIcon className="h-3.5 w-3.5" /></button>
                                 </div>
                             </div>

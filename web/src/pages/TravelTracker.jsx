@@ -43,6 +43,8 @@ import {
     AmountDisplay, 
     ConfirmModal,
     GlassCard,
+    Panel,
+    Tile,
     EmptyState,
     PageHeader,
     DatePicker as CustomDatePicker,
@@ -153,7 +155,7 @@ function DonutChart({ data, total, formatAmount }) {
                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">
                         {activeItem?.name || 'Tổng'}
                     </p>
-                    <p className="mt-1 text-lg font-semibold text-neutral-950 dark:text-white">
+                    <p className="mt-1 text-lg font-semibold text-foreground">
                         {formatAmount(activeItem?.value || total)}
                     </p>
                 </div>
@@ -168,7 +170,7 @@ function DonutChart({ data, total, formatAmount }) {
                         className={`rounded-full border px-3 py-1.5 text-xs font-bold transition ${
                             activeIndex === index
                                 ? 'border-primary bg-primary/10 text-primary'
-                                : 'border-neutral-200 text-muted-foreground hover:border-primary/40 dark:border-neutral-800'
+                                : 'border-border text-muted-foreground hover:border-primary/40'
                         }`}
                     >
                         <span className="mr-2 inline-block h-2 w-2 rounded-full" style={{ backgroundColor: item.color }} />
@@ -296,7 +298,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
     };
 
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             <div className="flex items-center gap-2 text-sm">
                 <button onClick={onBack} className="text-primary font-semibold hover:underline">
                     Theo dõi du lịch
@@ -306,7 +308,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
             </div>
 
             <div>
-                <h1 className="text-3xl md:text-4xl font-semibold tracking-tight text-foreground mb-1">{trip.name}</h1>
+                <h1 className="mb-1 text-2xl font-semibold tracking-tight md:text-[32px] md:leading-tight">{trip.name}</h1>
                 <div className="flex flex-wrap items-center gap-4 text-muted-foreground text-sm">
                     {trip.destination && (
                         <span className="flex items-center gap-1">
@@ -320,45 +322,39 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                 </div>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <GlassCard className="flex items-center gap-6">
-                    <div className="p-4 bg-primary/10 rounded-2xl text-primary shrink-0">
-                        <BanknotesIcon className="w-8 h-8" />
+            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <Tile inverse className="col-span-2 flex flex-col gap-6">
+                    <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><BanknotesIcon className="h-4 w-4" /></span>
+                        <span className="text-sm font-medium">Tổng chi phí</span>
                     </div>
-                    <div>
-                        <p className="text-muted-foreground text-xs font-bold mb-1">Tổng chi phí</p>
-                        <h2 className="text-2xl font-semibold text-foreground">{formatAmount(kpis.total)}</h2>
+                    <p className="truncate text-3xl font-semibold tabular-nums tracking-tight">{formatAmount(kpis.total)}</p>
+                </Tile>
+                <div className="rounded-[22px] bg-panel p-4 sm:p-5">
+                    <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-3 text-primary"><CalculatorIcon className="h-4 w-4" /></span>
+                        <span className="text-sm font-medium">Trung bình/ngày</span>
                     </div>
-                </GlassCard>
-                <GlassCard className="flex items-center gap-6">
-                    <div className="p-4 bg-indigo-500/10 rounded-2xl text-indigo-500 shrink-0">
-                        <CalculatorIcon className="w-8 h-8" />
+                    <p className="mt-5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{formatAmount(kpis.avg)}</p>
+                </div>
+                <div className="rounded-[22px] bg-panel p-4 sm:p-5">
+                    <div className="flex items-center gap-2">
+                        <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-3 text-primary"><CalendarIcon className="h-4 w-4" /></span>
+                        <span className="text-sm font-medium">Thời gian</span>
                     </div>
-                    <div>
-                        <p className="text-muted-foreground text-xs font-bold mb-1">Trung bình/ngày</p>
-                        <h2 className="text-2xl font-semibold text-foreground">{formatAmount(kpis.avg)}</h2>
-                    </div>
-                </GlassCard>
-                <GlassCard className="flex items-center gap-6">
-                    <div className="p-4 bg-green-500/10 rounded-2xl text-green-500 shrink-0">
-                        <CalendarIcon className="w-8 h-8" />
-                    </div>
-                    <div>
-                        <p className="text-muted-foreground text-xs font-bold mb-1">Thời gian</p>
-                        <h2 className="text-2xl font-semibold text-foreground">{kpis.days} ngày</h2>
-                    </div>
-                </GlassCard>
+                    <p className="mt-5 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{kpis.days} ngày</p>
+                </div>
             </div>
 
-            <div className="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-8">
+            <div className="grid grid-cols-1 xl:grid-cols-[1.05fr_0.95fr] gap-4">
                 <GlassCard>
-                    <h3 className="font-semibold text-xl mb-6 tracking-tight text-foreground">Phân tích danh mục</h3>
+                    <h3 className="mb-6 text-base font-semibold tracking-tight">Phân tích danh mục</h3>
                     <DonutChart data={categorySummary} total={kpis.total} formatAmount={formatAmount} />
                 </GlassCard>
 
                 <GlassCard>
                     <div className="mb-5">
-                        <h3 className="font-semibold text-xl tracking-tight text-foreground">Tổng theo danh mục cấp 2</h3>
+                        <h3 className="text-base font-semibold tracking-tight">Tổng theo danh mục cấp 2</h3>
                         <p className="text-sm text-muted-foreground">Nhóm chi phí theo danh mục con trong chuyến đi.</p>
                     </div>
                     {categorySummary.length === 0 ? (
@@ -366,7 +362,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                     ) : (
                         <div className="space-y-3">
                             {categorySummary.map((item) => (
-                                <div key={item.name} className="rounded-2xl border border-neutral-200 bg-neutral-50/70 p-4 dark:border-neutral-800 dark:bg-white/[0.03]">
+                                <div key={item.name} className="rounded-2xl bg-muted p-4">
                                     <div className="mb-2 flex items-center justify-between gap-4">
                                         <div className="flex items-center gap-2">
                                             <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: item.color }} />
@@ -374,7 +370,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                                         </div>
                                         <span className="font-semibold text-foreground">{formatAmount(item.value)}</span>
                                     </div>
-                                    <div className="h-2 rounded-full bg-neutral-200 dark:bg-neutral-800">
+                                    <div className="h-2 rounded-full bg-background">
                                         <div
                                             className="h-full rounded-full"
                                             style={{ width: `${kpis.total ? Math.min((item.value / kpis.total) * 100, 100) : 0}%`, backgroundColor: item.color }}
@@ -391,7 +387,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                 <div className="space-y-5 p-6">
                     <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                         <div>
-                            <h3 className="font-semibold text-xl tracking-tight text-foreground">Danh sách chi tiêu</h3>
+                            <h3 className="text-base font-semibold tracking-tight">Danh sách chi tiêu</h3>
                             <p className="text-sm text-muted-foreground">CRUD giao dịch đã gắn với chuyến đi này.</p>
                         </div>
                         <Button color="primary" startContent={<PlusIcon className="w-4 h-4" />} onPress={openCreateExpense}>
@@ -474,7 +470,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                             emptyContent={<EmptyState icon={GlobeAmericasIcon} title="Không có chi tiêu" description="Thử đổi filter hoặc thêm giao dịch cho chuyến đi này." />}
                         >
                             {filteredTransactions.map((tx) => (
-                                <TableRow key={tx.id} className="border-b border-neutral-200 transition-colors hover:bg-neutral-100 dark:border-neutral-800 dark:hover:bg-neutral-800/50">
+                                <TableRow key={tx.id} className="border-b border-border transition-colors hover:bg-muted/50">
                                     <TableCell className="py-4">
                                         <div className="flex flex-col">
                                             <span className="text-sm font-bold text-foreground">{format(parseISO(tx.date), 'MMM d, yyyy')}</span>
@@ -622,92 +618,76 @@ export function TravelTracker() {
     }
 
     return (
-        <div className="space-y-8">
-            {/* Header */}
+        <div className="space-y-6">
             <PageHeader
                 title="Theo dõi du lịch"
                 subtitle="Quản lý và theo dõi chi tiêu các chuyến đi của bạn"
                 actions={
-                    <Button color="primary" startContent={<PlusIcon className="w-4 h-4" />} onClick={openCreate} className="font-bold">
+                    <Button color="primary" startContent={<PlusIcon className="w-4 h-4" />} onClick={openCreate}>
                         Thêm chuyến đi
                     </Button>
                 }
             />
 
-            {/* Trips Table */}
-            <GlassCard className="!p-0 overflow-hidden overflow-x-auto">
-                {isLoading ? (
-                    <div className="p-6 space-y-4">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-16 rounded-2xl" />)}</div>
-                ) : trips.length === 0 ? (
-                    <div className="p-12">
-                        <EmptyState
-                            icon={GlobeAmericasIcon}
-                            title="Chưa có chuyến đi nào"
-                            description='Nhấn "Thêm chuyến đi" để bắt đầu theo dõi chi tiêu du lịch.'
-                        />
-                    </div>
-                ) : (
-                    <Table
-                        aria-label="Trips table"
-                        removeWrapper
-                        className="bg-transparent min-w-[640px]"
-                    >
-                        <TableHeader>
-                            <TableColumn className="bg-muted font-bold uppercase text-xs py-4">Tên chuyến đi</TableColumn>
-                            <TableColumn className="bg-muted font-bold uppercase text-xs py-4">Điểm đến</TableColumn>
-                            <TableColumn className="bg-muted font-bold uppercase text-xs py-4">Thời gian</TableColumn>
-                            <TableColumn className="bg-muted font-bold uppercase text-xs py-4">Số ngày</TableColumn>
-                            <TableColumn className="bg-muted font-bold uppercase text-xs py-4">Tổng chi phí</TableColumn>
-                            <TableColumn className="bg-muted font-bold uppercase text-xs py-4 text-right">Thao tác</TableColumn>
-                        </TableHeader>
-                        <TableBody>
-                            {trips.map(trip => (
-                                <TableRow
-                                    key={trip.id}
-                                    className="border-b border-border hover:bg-neutral-100 dark:hover:bg-neutral-800/50 transition-colors cursor-pointer"
-                                    onClick={() => setSelectedTrip(trip)}
-                                >
-                                    <TableCell className="py-4">
-                                        <span className="font-bold text-foreground">{trip.name}</span>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                        <span className="text-muted-foreground text-sm">{trip.destination || '—'}</span>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                        <span className="text-sm text-muted-foreground">
-                                            {format(parseISO(trip.start_date), 'dd/MM/yyyy')} → {format(parseISO(trip.end_date), 'dd/MM/yyyy')}
+            {isLoading ? (
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">{[...Array(3)].map((_, i) => <Skeleton key={i} className="h-40 rounded-[22px]" />)}</div>
+            ) : trips.length === 0 ? (
+                <Tile>
+                    <EmptyState
+                        icon={GlobeAmericasIcon}
+                        title="Chưa có chuyến đi nào"
+                        description='Nhấn "Thêm chuyến đi" để bắt đầu theo dõi chi tiêu du lịch.'
+                    />
+                </Tile>
+            ) : (
+                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                        {trips.map(trip => (
+                            <div
+                                key={trip.id}
+                                role="button"
+                                tabIndex={0}
+                                onClick={() => setSelectedTrip(trip)}
+                                onKeyDown={(e) => { if (e.key === 'Enter') setSelectedTrip(trip); }}
+                                className="group flex cursor-pointer flex-col gap-5 rounded-[22px] bg-card p-4 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+                            >
+                                <div className="flex items-start justify-between gap-2">
+                                    <div className="flex min-w-0 items-center gap-2.5">
+                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary">
+                                            <GlobeAmericasIcon className="h-5 w-5" />
                                         </span>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                        <Chip variant="flat" size="sm" color="default">{tripDuration(trip)} ngày</Chip>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                        <span className="font-semibold text-primary">{formatAmount(trip.total_cost)}</span>
-                                    </TableCell>
-                                    <TableCell className="py-4">
-                                        <div className="flex items-center justify-end gap-1" onClick={e => e.stopPropagation()}>
-                                            <Tooltip content="Chỉnh sửa">
-                                                <Button isIconOnly size="sm" variant="light" onClick={() => openEdit(trip)}>
-                                                    <PencilIcon className="h-4 w-4 text-muted-foreground" />
-                                                </Button>
-                                            </Tooltip>
-                                            <Tooltip color="danger" content="Xóa">
-                                                <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(trip.id)}>
-                                                    <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
-                                                </Button>
-                                            </Tooltip>
+                                        <div className="min-w-0">
+                                            <h3 className="truncate font-medium leading-tight">{trip.name}</h3>
+                                            <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
+                                                <MapPinIcon className="h-3 w-3" />{trip.destination || 'Chưa có điểm đến'}
+                                            </p>
                                         </div>
-                                    </TableCell>
-                                </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                )}
-            </GlassCard>
+                                    </div>
+                                    <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" onClick={e => e.stopPropagation()}>
+                                        <Button isIconOnly size="sm" variant="light" aria-label={`Sửa ${trip.name}`} title="Chỉnh sửa" onClick={() => openEdit(trip)}>
+                                            <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                        </Button>
+                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Xóa ${trip.name}`} title="Xóa" onClick={() => setConfirmDel(trip.id)}>
+                                            <TrashIcon className="h-4 w-4" />
+                                        </Button>
+                                    </div>
+                                </div>
+                                <div className="mt-auto">
+                                    <p className="truncate text-2xl font-semibold tabular-nums tracking-tight">{formatAmount(trip.total_cost)}</p>
+                                    <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
+                                        <CalendarIcon className="h-3 w-3" />
+                                        {format(parseISO(trip.start_date), 'dd/MM/yyyy')} → {format(parseISO(trip.end_date), 'dd/MM/yyyy')} · {tripDuration(trip)} ngày
+                                    </p>
+                                </div>
+                            </div>
+                        ))}
+                    </div>
+                </Panel>
+            )}
 
             {/* Create / Edit Modal */}
             <HeroModal isOpen={isOpen} onOpenChange={onOpenChange} backdrop="blur" size="md">
-                <ModalContent className="glass-modal backdrop-blur-2xl rounded-3xl">
+                <ModalContent>
                     <ModalHeader className="font-semibold text-2xl px-6 pt-6">
                         {isEditMode ? 'Chỉnh sửa chuyến đi' : 'Thêm chuyến đi mới'}
                     </ModalHeader>

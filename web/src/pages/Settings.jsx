@@ -418,7 +418,7 @@ function TelegramBotSettings() {
               type="checkbox"
               checked={weeklyAlertBudgetEnabled}
               onChange={(event) => setWeeklyAlertBudgetEnabled(event.target.checked)}
-              className="mt-1 rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
+              className="mt-1 h-4 w-4 accent-[var(--primary)]"
               disabled={!status || !weeklyAlertsEnabled}
             />
             <div>
@@ -434,7 +434,7 @@ function TelegramBotSettings() {
               type="checkbox"
               checked={weeklyAlertGoalEnabled}
               onChange={(event) => setWeeklyAlertGoalEnabled(event.target.checked)}
-              className="mt-1 rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
+              className="mt-1 h-4 w-4 accent-[var(--primary)]"
               disabled={!status || !weeklyAlertsEnabled}
             />
             <div>
@@ -450,7 +450,7 @@ function TelegramBotSettings() {
               type="checkbox"
               checked={weeklyAlertInactivityEnabled}
               onChange={(event) => setWeeklyAlertInactivityEnabled(event.target.checked)}
-              className="mt-1 rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
+              className="mt-1 h-4 w-4 accent-[var(--primary)]"
               disabled={!status || !weeklyAlertsEnabled}
             />
             <div className="flex-1 space-y-3">
@@ -588,7 +588,7 @@ function TelegramBotSettings() {
                   {(template.items || []).map((item) => (
                     <div
                       key={item.id}
-                      className="rounded-xl bg-neutral-100/70 dark:bg-neutral-900/70 px-3 py-2"
+                      className="rounded-xl bg-muted px-3 py-2"
                     >
                       <p className="text-xs font-bold text-neutral-800 dark:text-neutral-200">
                         {templateItemLabel(item)}

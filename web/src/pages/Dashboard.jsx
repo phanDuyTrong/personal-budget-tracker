@@ -194,7 +194,7 @@ function BudgetHealthModal({
                                             className={`w-full rounded-3xl border p-4 text-left transition ${
                                                 isSelected
                                                     ? 'border-primary bg-primary/5 shadow-sm'
-                                                    : 'border-neutral-200 bg-white/60 hover:border-primary/30 hover:bg-white dark:border-neutral-800 dark:bg-white/[0.03]'
+                                                    : 'border-transparent bg-muted hover:border-primary/30'
                                             }`}
                                         >
                                             <div className="flex items-start justify-between gap-4">
@@ -213,7 +213,7 @@ function BudgetHealthModal({
                                                     <p className="text-xs font-bold text-muted-foreground">/ {formatAmount(budget.amount)}</p>
                                                 </div>
                                             </div>
-                                            <div className="mt-3 h-2 overflow-hidden rounded-full bg-neutral-200 dark:bg-neutral-800">
+                                            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
                                                 <div
                                                     className={`h-full rounded-full ${
                                                         budget.percentage > 90
@@ -233,7 +233,7 @@ function BudgetHealthModal({
                     </div>
 
                     <div className="space-y-4 min-w-0">
-                        <div className="flex flex-col gap-3 rounded-3xl border border-neutral-200 bg-white/60 p-4 dark:border-neutral-800 dark:bg-white/[0.03] sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex flex-col gap-3 rounded-3xl bg-muted p-4 sm:flex-row sm:items-start sm:justify-between">
                             <div>
                                 <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Selected budget</p>
                                 <h3 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
@@ -269,15 +269,15 @@ function BudgetHealthModal({
                                 description="There are no expense transactions for this category in the selected month."
                             />
                         ) : (
-                            <div className="overflow-x-auto rounded-3xl border border-neutral-200 bg-white/60 dark:border-neutral-800 dark:bg-white/[0.03]">
+                            <div className="overflow-x-auto rounded-3xl bg-card">
                                 <Table removeWrapper aria-label="Budget health transactions" className="bg-transparent min-w-[900px]">
                                     <TableHeader>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-semibold uppercase dark:bg-neutral-800/50">Date</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-semibold uppercase dark:bg-neutral-800/50">Wallet</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-semibold uppercase dark:bg-neutral-800/50">Amount</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-semibold uppercase dark:bg-neutral-800/50">Category</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-semibold uppercase dark:bg-neutral-800/50">Contact</TableColumn>
-                                        <TableColumn className="bg-neutral-100/50 py-4 text-xs font-semibold uppercase dark:bg-neutral-800/50">Description</TableColumn>
+                                        <TableColumn className="bg-card py-3 text-xs font-medium">Date</TableColumn>
+                                        <TableColumn className="bg-card py-3 text-xs font-medium">Wallet</TableColumn>
+                                        <TableColumn className="bg-card py-3 text-xs font-medium">Amount</TableColumn>
+                                        <TableColumn className="bg-card py-3 text-xs font-medium">Category</TableColumn>
+                                        <TableColumn className="bg-card py-3 text-xs font-medium">Contact</TableColumn>
+                                        <TableColumn className="bg-card py-3 text-xs font-medium">Description</TableColumn>
                                     </TableHeader>
                                     <TableBody items={txRows}>
                                         {(tx) => (

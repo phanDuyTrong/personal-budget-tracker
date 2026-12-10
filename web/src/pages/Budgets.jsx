@@ -15,16 +15,14 @@ import { Button } from "@/components/ui/compat";
 import { Input as HeroInput } from "@/components/ui/compat";
 import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
 import { Skeleton } from "@/components/ui/compat";
-import { Tooltip } from "@/components/ui/compat";
 import { Tabs, Tab } from "@/components/ui/compat";
 import { Chip } from "@/components/ui/compat";
 import { useBudgets, useBudgetMutations } from '@/features/budgets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, GlassCard, PageHeader } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, PageHeader, Panel, Tile } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
-import { PieChart, Pie, Cell, ResponsiveContainer } from 'recharts';
 import { TransactionModal } from '@/pages/Transactions';
 import { toISODate } from '@/lib/date';
 
@@ -102,14 +100,14 @@ function BudgetModal({ open, onClose, budget }) {
                     <CustomDatePicker value={form.startDate} onChange={(val) => handleFormChange('startDate', val)} />
                 </Field>
 
-                <div className="flex items-center gap-2">
-                    <input type="checkbox" id="rollover" checked={form.rollover} onChange={e => handleFormChange('rollover', e.target.checked)} className="rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary" />
-                    <label htmlFor="rollover" className="text-sm text-muted-foreground font-medium">Rollover unused budget to next period</label>
-                </div>
+                <label htmlFor="rollover" className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted px-3.5 text-sm">
+                    <input type="checkbox" id="rollover" checked={form.rollover} onChange={e => handleFormChange('rollover', e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
+                    Roll unused budget into the next period
+                </label>
 
                 <div className="flex gap-2 justify-end pt-4 border-t border-border">
                     <Button variant="light" onClick={onClose}>Cancel</Button>
-                    <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Budget'}</Button>
+                    <Button color="primary" type="submit" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Budget'}</Button>
                 </div>
             </form>
         </Modal>
@@ -190,261 +188,192 @@ export function Budgets() {
         });
     };
 
+    const statusOf = (b) => {
+        const pct = Number(b.amount) > 0 ? Math.round((Number(b.spent) / Number(b.amount)) * 100) : 0;
+        const tone = pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'primary';
+        const text = pct >= 100 ? 'text-destructive' : pct >= 80 ? 'text-warning' : 'text-foreground';
+        return { pct, tone, text, left: Number(b.amount) - Number(b.spent) };
+    };
+    const overTone = budgetSummary.totalPct >= 100 ? 'danger' : budgetSummary.totalPct >= 80 ? 'warning' : 'primary';
+
+    const actions = (b) => (
+        <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add expense to ${b.category?.name}`} title="Add expense" onClick={() => openBudgetExpense(b)}>
+                <PlusIcon className="h-4 w-4" />
+            </Button>
+            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${b.category?.name} budget`} title="Edit" onClick={() => setModal(b)}>
+                <PencilIcon className="h-4 w-4 text-muted-foreground" />
+            </Button>
+            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${b.category?.name} budget`} title="Delete" onClick={() => setConfirmDel(b.id)}>
+                <TrashIcon className="h-4 w-4" />
+            </Button>
+        </div>
+    );
+
     return (
-        <div className="space-y-8">
+        <div className="space-y-6">
             <PageHeader
                 title="Budgets"
-                subtitle="Track and manage your spending limits"
+                subtitle="Spending limits per category, month by month"
                 actions={
                     <>
-                    <div className="flex gap-2">
-                        <HeroSelect 
-                            className="w-32" 
-                            selectedKeys={[String(month)]} 
+                        <HeroSelect
+                            aria-label="Month"
+                            className="w-36"
+                            triggerClassName="rounded-full border-transparent"
+                            selectedKeys={[String(month)]}
                             onSelectionChange={keys => setMonthIdx(Number(Array.from(keys)[0]))}
-                            variant="flat"
                         >
                             {Array.from({ length: 12 }).map((_, i) => (
                                 <SelectItem key={String(i)} textValue={format(new Date(2000, i, 1), 'MMMM')}>{format(new Date(2000, i, 1), 'MMMM')}</SelectItem>
                             ))}
                         </HeroSelect>
-                        <HeroSelect 
-                            className="w-24" 
-                            selectedKeys={[String(year)]} 
+                        <HeroSelect
+                            aria-label="Year"
+                            className="w-24"
+                            triggerClassName="rounded-full border-transparent"
+                            selectedKeys={[String(year)]}
                             onSelectionChange={keys => setYearIdx(Number(Array.from(keys)[0]))}
-                            variant="flat"
                         >
                             {Array.from({ length: 5 }).map((_, i) => {
                                 const y = new Date().getFullYear() - 2 + i;
                                 return <SelectItem key={String(y)} textValue={String(y)}>{y}</SelectItem>;
                             })}
                         </HeroSelect>
-                    </div>
-                    
-                    <Tabs 
-                        selectedKey={viewMode} 
-                        onSelectionChange={setViewMode} 
-                        variant="flat"
-                        size="md"
-                        classNames={{ cursor: "dark:!bg-neutral-800", tabContent: "group-data-[selected=true]:text-primary group-data-[selected=true]:font-bold" }}
-                    >
-                        <Tab key="grid" title={<Squares2X2Icon className="h-5 w-5" />} />
-                        <Tab key="table" title={<ListBulletIcon className="h-5 w-5" />} />
-                    </Tabs>
-
-                    <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')} className="font-bold">
-                        Add Budget
-                    </Button>
+                        <Tabs selectedKey={viewMode} onSelectionChange={setViewMode} aria-label="View" className="bg-card">
+                            <Tab key="grid" title={<Squares2X2Icon className="h-4 w-4" aria-label="Cards" />} />
+                            <Tab key="table" title={<ListBulletIcon className="h-4 w-4" aria-label="Table" />} />
+                        </Tabs>
+                        <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
+                            New budget
+                        </Button>
                     </>
                 }
             />
 
             {!isLoading && sortedBudgets.length > 0 && (
-                <GlassCard className="px-5 py-4">
-                    <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-                        <div>
-                            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
-                                Budget Overview
-                            </p>
-                            <h2 className="mt-2 text-xl font-semibold text-foreground">
-                                {fmt(budgetSummary.totalSpent)} / {fmt(budgetSummary.totalBudget)}
-                            </h2>
-                            <p className="mt-1 text-sm text-muted-foreground">
-                                You have used {budgetSummary.totalPct}% of your full budget pool this period.
-                            </p>
+                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                    <Tile inverse className="col-span-2 flex flex-col gap-4">
+                        <div className="flex items-center justify-between gap-3">
+                            <span className="text-sm font-medium">Spent this month</span>
+                            <span className="text-xs text-inverse-foreground/60">{budgetSummary.totalPct}% of all budgets</span>
                         </div>
-
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
-                            <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Total budget</p>
-                                <p className="mt-2 text-lg font-semibold text-foreground">
-                                    {fmt(budgetSummary.totalBudget)}
-                                </p>
-                            </div>
-                            <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Spent</p>
-                                <p className="mt-2 text-lg font-semibold text-foreground">
-                                    {fmt(budgetSummary.totalSpent)}
-                                </p>
-                            </div>
-                            <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
-                                    {budgetSummary.totalRemaining < 0 ? 'Over budget' : 'Remaining'}
-                                </p>
-                                <p className={`mt-2 text-lg font-semibold ${budgetSummary.totalRemaining < 0 ? 'text-danger' : 'text-foreground'}`}>
-                                    {fmt(Math.abs(budgetSummary.totalRemaining))}
-                                </p>
-                            </div>
-                        </div>
+                        <p className="truncate text-3xl font-semibold tabular-nums tracking-tight">
+                            {fmt(budgetSummary.totalSpent)}
+                            <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(budgetSummary.totalBudget)}</span>
+                        </p>
+                        <Progress value={Math.min(budgetSummary.totalPct, 100)} color={overTone} size="md" className="bg-white/10" aria-label="All budgets used" />
+                    </Tile>
+                    <div className="rounded-[22px] bg-panel p-4 sm:p-5">
+                        <p className="text-sm font-medium">Total budget</p>
+                        <p className="mt-6 text-xs text-muted-foreground">{sortedBudgets.length} categories</p>
+                        <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{fmt(budgetSummary.totalBudget)}</p>
                     </div>
-                </GlassCard>
+                    <div className="rounded-[22px] bg-panel p-4 sm:p-5">
+                        <p className="text-sm font-medium">{budgetSummary.totalRemaining < 0 ? 'Over budget' : 'Left to spend'}</p>
+                        <p className="mt-6 text-xs text-muted-foreground">{budgetSummary.totalRemaining < 0 ? 'Above your limits' : 'Before hitting limits'}</p>
+                        <p className={`mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl ${budgetSummary.totalRemaining < 0 ? 'text-destructive' : ''}`}>
+                            {fmt(Math.abs(budgetSummary.totalRemaining))}
+                        </p>
+                    </div>
+                </div>
             )}
 
             {isLoading ? (
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-                    {Array(8).fill(0).map((_, i) => <Skeleton key={i} className="h-48 rounded-3xl" />)}
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-40 rounded-[22px]" />)}
                 </div>
             ) : sortedBudgets.length === 0 ? (
-                <EmptyState icon={ArchiveBoxIcon} title="No budgets yet" description="Create your first budget to start tracking your spending." action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Create Budget</Button>} />
+                <Tile>
+                    <EmptyState icon={ArchiveBoxIcon} title="No budgets for this month" description="Set a spending limit for a category to see how the month is pacing." action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Create budget</Button>} />
+                </Tile>
             ) : viewMode === 'grid' ? (
-                <DragDropContext onDragEnd={handleDragEnd}>
-                    <Droppable droppableId="budgets" direction="horizontal" isDropDisabled={false}>
-                        {(provided) => (
-                            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6" {...provided.droppableProps} ref={provided.innerRef}>
-                                {sortedBudgets.map((b, index) => {
-                                    const pct = Number(b.amount) > 0 ? Math.min(Math.round((b.spent / Number(b.amount)) * 100), 100) : 0;
-                                    let statusColor = 'var(--success)';
-                                    let statusColorName = "success";
-                                    if (pct >= 100) { statusColor = 'var(--destructive)'; statusColorName = "danger"; }
-                                    else if (pct >= 80) { statusColor = 'var(--warning)'; statusColorName = "warning"; }
-
-                                    return (
-                                        <Draggable key={b.id} draggableId={b.id} index={index}>
-                                            {(provided, snapshot) => (
-                                                <div
-                                                    ref={provided.innerRef}
-                                                    {...provided.draggableProps}
-                                                    style={provided.draggableProps.style}
-                                                    className={snapshot.isDragging ? 'z-50' : ''}
-                                                >
-                                                    <GlassCard className={`relative space-y-6 group ${snapshot.isDragging ? 'shadow-2xl scale-105 rotate-1 ring-4 ring-primary/20' : ''}`}>
-                                                        <div className="flex items-start justify-between">
-                                                            <div className="flex min-w-0 items-center gap-2">
-                                                                <div
-                                                                    {...provided.dragHandleProps}
-                                                                    className="cursor-grab rounded-full border border-black/5 bg-neutral-100/80 p-1 text-muted-foreground transition-colors hover:text-neutral-600 dark:border-white/10 dark:bg-neutral-900/80 dark:hover:text-neutral-200"
-                                                                >
-                                                                    <EllipsisVerticalIcon className="h-5 w-5" />
-                                                                </div>
-                                                                <div className="min-w-0">
-                                                                    <h3 className="font-semibold text-lg text-foreground leading-tight tracking-tight line-clamp-2">{b.category?.name}</h3>
-                                                                    <div className="flex items-center gap-2 mt-1">
-                                                                        <Chip size="xs" variant="flat" className="h-4 text-xs font-semibold uppercase">{b.period}</Chip>
-                                                                        {b.rollover && <Chip size="xs" color="primary" variant="solid" className="h-4 text-xs font-semibold">ROLLOVER</Chip>}
+                <Panel title="Category budgets" subtitle="Drag the handle to reorder">
+                    <DragDropContext onDragEnd={handleDragEnd}>
+                        <Droppable droppableId="budgets" direction="horizontal" isDropDisabled={false}>
+                            {(provided) => (
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3" {...provided.droppableProps} ref={provided.innerRef}>
+                                    {sortedBudgets.map((b, index) => {
+                                        const st = statusOf(b);
+                                        return (
+                                            <Draggable key={b.id} draggableId={b.id} index={index}>
+                                                {(provided, snapshot) => (
+                                                    <div ref={provided.innerRef} {...provided.draggableProps} style={provided.draggableProps.style} className={snapshot.isDragging ? 'z-50' : ''}>
+                                                        <Tile className={`group flex flex-col gap-5 ${snapshot.isDragging ? 'shadow-2xl ring-2 ring-primary/30' : ''}`}>
+                                                            <div className="flex items-start justify-between gap-2">
+                                                                <div className="flex min-w-0 items-center gap-2.5">
+                                                                    <span {...provided.dragHandleProps} aria-label="Drag to reorder" className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-full bg-primary-3 text-primary">
+                                                                        <EllipsisVerticalIcon className="h-4 w-4" />
+                                                                    </span>
+                                                                    <div className="min-w-0">
+                                                                        <h3 className="truncate font-medium leading-tight">{b.category?.name}</h3>
+                                                                        <p className="text-xs capitalize text-muted-foreground">{b.period}{b.rollover ? ' · rollover' : ''}</p>
                                                                     </div>
                                                                 </div>
+                                                                {actions(b)}
                                                             </div>
-                                                            <div className="absolute right-3 top-3 z-10 flex gap-0.5 rounded-xl bg-white/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 dark:bg-neutral-900/90">
-                                                                <Button isIconOnly size="sm" variant="light" onClick={() => setModal(b)}>
-                                                                    <PencilIcon className="h-4 w-4 text-muted-foreground" />
-                                                                </Button>
-                                                                <Button isIconOnly size="sm" variant="light" color="primary" onClick={() => openBudgetExpense(b)}>
-                                                                    <PlusIcon className="h-4 w-4" />
-                                                                </Button>
-                                                                <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(b.id)}>
-                                                                    <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
-                                                                </Button>
-                                                            </div>
-                                                        </div>
-
-                                                        <div className="flex flex-col items-center gap-6 pt-2">
-                                                            <div className="w-32 h-32 relative">
-                                                                <ResponsiveContainer width="100%" height="100%">
-                                                                    <PieChart>
-                                                                        <Pie
-                                                                            data={[{ name: 'Spent', value: Number(b.spent) }, { name: 'Remaining', value: Math.max(Number(b.amount) - Number(b.spent), 0) }]}
-                                                                            dataKey="value"
-                                                                            innerRadius={35}
-                                                                            outerRadius={55}
-                                                                            startAngle={90}
-                                                                            endAngle={-270}
-                                                                            stroke="none"
-                                                                            paddingAngle={4}
-                                                                        >
-                                                                            <Cell fill={statusColor} />
-                                                                            <Cell fill="var(--muted)" />
-                                                                        </Pie>
-                                                                    </PieChart>
-                                                                </ResponsiveContainer>
-                                                                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                                    <span className="text-xl font-semibold" style={{ color: statusColor }}>{pct}%</span>
+                                                            <div>
+                                                                <div className="flex items-end justify-between gap-3">
+                                                                    <p className={`truncate text-2xl font-semibold tabular-nums tracking-tight ${st.text}`}>{fmt(b.spent)}</p>
+                                                                    <span className={`text-sm font-medium tabular-nums ${st.text}`}>{st.pct}%</span>
                                                                 </div>
+                                                                <p className="mt-0.5 text-xs text-muted-foreground">of {fmt(Number(b.amount))}</p>
+                                                                <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="mt-3" aria-label={`${b.category?.name} used`} />
+                                                                <p className={`mt-2 text-xs ${st.left < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
+                                                                    {st.left < 0 ? `${fmt(Math.abs(st.left))} over` : `${fmt(st.left)} left`}
+                                                                </p>
                                                             </div>
-                                                            
-                                                            <div className="w-full space-y-2 text-center">
-                                                                <div className="flex flex-col">
-                                                                    <span className="text-2xl font-semibold text-foreground tabular-nums">{fmt(b.spent)}</span>
-                                                                    <span className="text-xs font-bold text-muted-foreground mt-1">spent of {fmt(Number(b.amount))}</span>
-                                                                </div>
-                                                                <Progress 
-                                                                    value={pct} 
-                                                                    color={statusColorName} 
-                                                                    size="sm" 
-                                                                    className="max-w-md mx-auto"
-                                                                />
-                                                            </div>
-                                                        </div>
-                                                    </GlassCard>
-                                                </div>
-                                            )}
-                                        </Draggable>
+                                                        </Tile>
+                                                    </div>
+                                                )}
+                                            </Draggable>
                                         );
                                     })}
-                                {provided.placeholder}
-                            </div>
-                        )}
-                    </Droppable>
-                </DragDropContext>
+                                    {provided.placeholder}
+                                </div>
+                            )}
+                        </Droppable>
+                    </DragDropContext>
+                </Panel>
             ) : (
-                <GlassCard className="p-0 overflow-hidden">
-                    <div className="overflow-x-auto">
-                        <table className="w-full text-sm text-left whitespace-nowrap">
-                            <thead className="bg-muted border-b border-border">
-                                <tr>
-                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Category</th>
-                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Period</th>
-                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Limit</th>
-                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Spent</th>
-                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Progress</th>
-                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Actions</th>
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-white/10 dark:divide-neutral-800/20">
-                                {sortedBudgets.map(b => {
-                                    const pct = Number(b.amount) > 0 ? Math.min(Math.round((b.spent / Number(b.amount)) * 100), 100) : 0;
-                                    let statusColor = "success";
-                                    if (pct >= 100) statusColor = "danger";
-                                    else if (pct >= 80) statusColor = "warning";
-
-                                    return (
-                                        <tr key={b.id} className="hover:bg-neutral-100 dark:hover:bg-neutral-800/50 transition-colors">
-                                            <td className="px-6 py-5">
-                                                <div className="flex items-center gap-2">
-                                                    <span className="font-semibold text-foreground tracking-tight">{b.category?.name}</span>
-                                                    {b.rollover && <Chip size="xs" color="primary" variant="flat" className="h-4 text-[8px] font-semibold">ROLLOVER</Chip>}
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5">
-                                                <Chip size="sm" variant="flat" className="font-bold text-xs uppercase">{b.period}</Chip>
-                                            </td>
-                                            <td className="px-6 py-5 text-right font-bold text-foreground">{fmt(Number(b.amount))}</td>
-                                            <td className="px-6 py-5 text-right font-semibold tabular-nums" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{fmt(b.spent)}</td>
-                                            <td className="px-6 py-5 text-right w-48">
-                                                <div className="flex flex-col items-end gap-1">
-                                                    <span className="text-xs font-semibold" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{pct}%</span>
-                                                    <Progress value={pct} color={statusColor} size="xs" className="w-24" />
-                                                </div>
-                                            </td>
-                                            <td className="px-6 py-5 text-right">
-                                                <div className="flex justify-end gap-1">
-                                                    <Button isIconOnly size="sm" variant="light" onClick={() => setModal(b)}>
-                                                        <PencilIcon className="h-4 w-4 text-muted-foreground" />
-                                                    </Button>
-                                                    <Button isIconOnly size="sm" variant="light" color="primary" onClick={() => openBudgetExpense(b)}>
-                                                        <PlusIcon className="h-4 w-4" />
-                                                    </Button>
-                                                    <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(b.id)}>
-                                                        <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
-                                                    </Button>
-                                                </div>
-                                            </td>
-                                        </tr>
-                                    );
-                                })}
-                            </tbody>
-                        </table>
-                    </div>
-                </GlassCard>
+                <Panel title="Category budgets">
+                    <Tile className="!p-0 overflow-hidden">
+                        <div className="overflow-x-auto">
+                            <table className="w-full whitespace-nowrap text-left text-sm">
+                                <thead className="border-b border-border">
+                                    <tr className="text-xs text-muted-foreground">
+                                        <th className="px-5 py-3 font-medium">Category</th>
+                                        <th className="px-5 py-3 font-medium">Period</th>
+                                        <th className="px-5 py-3 text-right font-medium">Limit</th>
+                                        <th className="px-5 py-3 text-right font-medium">Spent</th>
+                                        <th className="px-5 py-3 font-medium">Progress</th>
+                                        <th className="px-5 py-3 text-right font-medium"><span className="sr-only">Actions</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-border">
+                                    {sortedBudgets.map(b => {
+                                        const st = statusOf(b);
+                                        return (
+                                            <tr key={b.id} className="group transition-colors hover:bg-muted/50">
+                                                <td className="px-5 py-3.5 font-medium">{b.category?.name}{b.rollover && <Chip size="sm" color="primary" className="ml-2 h-5">Rollover</Chip>}</td>
+                                                <td className="px-5 py-3.5 capitalize text-muted-foreground">{b.period}</td>
+                                                <td className="px-5 py-3.5 text-right tabular-nums">{fmt(Number(b.amount))}</td>
+                                                <td className={`px-5 py-3.5 text-right font-medium tabular-nums ${st.text}`}>{fmt(b.spent)}</td>
+                                                <td className="px-5 py-3.5">
+                                                    <div className="flex items-center gap-3">
+                                                        <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="w-28" aria-label={`${b.category?.name} used`} />
+                                                        <span className={`w-10 text-xs tabular-nums ${st.text}`}>{st.pct}%</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-5 py-3.5"><div className="flex justify-end">{actions(b)}</div></td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </Tile>
+                </Panel>
             )}
 
             {modal === 'new' && <BudgetModal open onClose={() => setModal(null)} />}

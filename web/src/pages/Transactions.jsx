@@ -102,7 +102,7 @@ function QuickBudgetModal({
             required
           />
         </Field>
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button variant="light" onClick={onClose} isDisabled={isSaving}>
             Cancel
           </Button>
@@ -1023,7 +1023,7 @@ function BulkEditModal({
           {mixedHint("description")}
         </Field>
 
-        <div className="flex justify-end gap-2 border-t border-neutral-100 pt-4 dark:border-neutral-800">
+        <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button variant="light" onPress={onClose}>
             {t("common.cancel")}
           </Button>
