@@ -71,6 +71,7 @@ function niceStep(max, divisions) {
 }
 
 export function TrendChart({ className = '' }) {
+    const gid = 'trend' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
     const [period, setPeriod] = useState('month');
     const { data: trendData, isLoading } = useTrend(period);
     const { hideBalances } = useSettingsStore();
@@ -150,6 +151,16 @@ export function TrendChart({ className = '' }) {
                         <div className="mt-5 h-[240px] w-full">
                             <ResponsiveContainer width="100%" height="100%">
                                 <BarChart data={trendData} margin={CHART_MARGIN} barGap={4} barCategoryGap="22%">
+                                    <defs>
+                                        <linearGradient id={`${gid}-in`} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" style={{ stopColor: 'var(--primary-2)' }} />
+                                            <stop offset="100%" style={{ stopColor: COLORS.income }} />
+                                        </linearGradient>
+                                        <linearGradient id={`${gid}-out`} x1="0" y1="0" x2="0" y2="1">
+                                            <stop offset="0%" style={{ stopColor: COLORS.expense }} />
+                                            <stop offset="100%" style={{ stopColor: `color-mix(in oklab, ${COLORS.expense} 62%, var(--card))` }} />
+                                        </linearGradient>
+                                    </defs>
                                     <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="4 4" />
                                     <XAxis
                                         dataKey="label"
@@ -169,10 +180,10 @@ export function TrendChart({ className = '' }) {
                                         tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                                     />
                                     <Tooltip content={<ChartTooltip fmtMasked={fmtMasked} />} cursor={{ fill: 'var(--muted)', radius: 12 }} />
-                                    <Bar dataKey="income" name="Income" fill={COLORS.income} radius={[999, 999, 999, 999]} maxBarSize={22}>
+                                    <Bar dataKey="income" name="Income" fill={`url(#${gid}-in)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
                                         {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.6 : 1} />)}
                                     </Bar>
-                                    <Bar dataKey="expense" name="Expense" fill={COLORS.expense} radius={[999, 999, 999, 999]} maxBarSize={22}>
+                                    <Bar dataKey="expense" name="Expense" fill={`url(#${gid}-out)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
                                         {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.6 : 1} />)}
                                     </Bar>
                                 </BarChart>

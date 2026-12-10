@@ -3,7 +3,7 @@ import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 
 // Axis-less trend line with a soft fill, for stat tiles.
 export function Sparkline({ data, dataKey, color = 'var(--chart-1)', height = 56 }) {
-    const id = React.useId().replace(/:/g, '');
+    const id = React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
     if (!data || data.length < 2) return <div style={{ height }} />;
     return (
         <div style={{ height }} aria-hidden="true">
@@ -11,8 +11,9 @@ export function Sparkline({ data, dataKey, color = 'var(--chart-1)', height = 56
                 <AreaChart data={data} margin={{ top: 4, right: 0, bottom: 0, left: 0 }}>
                     <defs>
                         <linearGradient id={`spark-${id}`} x1="0" y1="0" x2="0" y2="1">
-                            <stop offset="0%" stopColor={color} stopOpacity={0.28} />
-                            <stop offset="100%" stopColor={color} stopOpacity={0} />
+                            <stop offset="0%" style={{ stopColor: color, stopOpacity: 0.32 }} />
+                            <stop offset="70%" style={{ stopColor: color, stopOpacity: 0.06 }} />
+                            <stop offset="100%" style={{ stopColor: color, stopOpacity: 0 }} />
                         </linearGradient>
                     </defs>
                     <Area type="monotone" dataKey={dataKey} stroke={color} strokeWidth={2} fill={`url(#spark-${id})`} isAnimationActive={false} />

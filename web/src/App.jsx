@@ -1,7 +1,7 @@
 import React, { Suspense, lazy } from 'react';
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useSettingsStore, applyTheme, applyAccentColor } from '@/stores/settingsStore';
+import { useSettingsStore, applyTheme, applyAccentColor, applyGrayScale } from '@/stores/settingsStore';
 import { ErrorBoundary } from '@/components/ui';
 import { ToastProvider } from '@/components/ui/Toast';
 import { QueryErrorToaster } from '@/components/ui/QueryErrorToaster';
@@ -121,12 +121,13 @@ function RealtimeFinanceSync() {
 
 // Theme and Accent Color Initializer
 function ThemeInitializer() {
-    const { theme, accentColor } = useSettingsStore();
+    const { theme, accentColor, grayScale } = useSettingsStore();
     
     React.useEffect(() => {
         applyTheme(theme);
         applyAccentColor(accentColor);
-    }, [theme, accentColor]);
+        applyGrayScale(grayScale);
+    }, [theme, accentColor, grayScale]);
     
     return null;
 }

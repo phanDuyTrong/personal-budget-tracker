@@ -6,9 +6,8 @@ import { useCategories } from '@/features/categories/hooks';
 import { useTransactions } from '@/features/transactions/hooks';
 import { TRANSACTION_SORT_MODES, sortTransactionsForDisplay } from '@/features/transactions/sort';
 import { useFormatAmount } from '@/hooks/useTranslation';
-import { AmountDisplay, CategoryBadge, Delta, DynamicIcon, EmptyState, Modal, PageHeader, Panel, TableSkeleton, Tile } from '@/components/ui';
+import { AmountDisplay, CategoryBadge, Delta, DynamicIcon, EmptyState, Modal, PageHeader, Panel, RingProgress, TableSkeleton, Tile } from '@/components/ui';
 import { Sparkline } from '@/components/ui/Sparkline';
-import { Progress as HeroProgress } from "@/components/ui/compat";
 import { Skeleton } from "@/components/ui/compat";
 import { Select, SelectItem } from "@/components/ui/compat";
 import { Button } from "@/components/ui/compat";
@@ -366,6 +365,63 @@ function MiniStat({ icon: Icon, label, value, note, loading }) {
     );
 }
 
+// Net worth hero: its own card with a gradient derived from the chosen accent.
+function NetWorthCard({ value, walletCount, trend, loading, onOpen }) {
+    return (
+        <section
+            className="relative isolate overflow-hidden rounded-[28px] p-5 text-white sm:p-6"
+            style={{
+                background: [
+                    'radial-gradient(90% 120% at 100% 0%, color-mix(in oklab, var(--primary) 70%, white) 0%, transparent 55%)',
+                    'radial-gradient(70% 90% at 0% 100%, color-mix(in oklab, var(--primary) 60%, #3b0764) 0%, transparent 60%)',
+                    'linear-gradient(135deg, color-mix(in oklab, var(--primary) 30%, #07070b) 0%, color-mix(in oklab, var(--primary) 70%, #0b0b12) 60%, var(--primary) 100%)',
+                ].join(', '),
+            }}
+        >
+            <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-0 -z-10 opacity-25"
+                style={{
+                    backgroundImage: 'linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px)',
+                    backgroundSize: '26px 26px',
+                    maskImage: 'radial-gradient(ellipse 70% 80% at 85% 10%, #000 20%, transparent 75%)',
+                    WebkitMaskImage: 'radial-gradient(ellipse 70% 80% at 85% 10%, #000 20%, transparent 75%)',
+                }}
+            />
+            <div className="flex items-start justify-between gap-3">
+                <div className="flex items-center gap-2.5">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/20 backdrop-blur-sm">
+                        <WalletIcon className="h-4 w-4" />
+                    </span>
+                    <div>
+                        <p className="text-sm font-medium">Net worth</p>
+                        <p className="text-xs text-white/65">{walletCount} wallet{walletCount === 1 ? '' : 's'} combined</p>
+                    </div>
+                </div>
+                <button
+                    type="button"
+                    onClick={onOpen}
+                    aria-label="Open wallets"
+                    title="Open wallets"
+                    className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/20 transition-colors hover:bg-white/25"
+                >
+                    <ArrowUpRightIcon className="h-4 w-4" />
+                </button>
+            </div>
+            <div className="mt-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                {loading ? (
+                    <Skeleton className="h-10 w-48 rounded-xl bg-white/20" />
+                ) : (
+                    <p className="truncate text-4xl font-semibold tabular-nums tracking-tight sm:text-[42px]" title={value}>{value}</p>
+                )}
+                <div className="w-full sm:w-56">
+                    <Sparkline data={trend} dataKey="netWorth" color="#ffffff" height={56} />
+                </div>
+            </div>
+        </section>
+    );
+}
+
 export function Dashboard() {
     const fmt = useFormatAmount();
     const navigate = useNavigate();
@@ -494,7 +550,14 @@ export function Dashboard() {
 
             <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
                 {/* Right column first in the DOM order on phones: the month at a glance comes before charts. */}
-                <div className="order-first space-y-4 xl:order-none xl:col-span-7 xl:col-start-6 xl:row-start-1">
+                <div className="order-first space-y-4 xl:order-none xl:col-span-6 xl:col-start-7 xl:row-start-1">
+                <NetWorthCard
+                    value={fmtMasked(kpis?.totalBalance || 0)}
+                    walletCount={wallets.length}
+                    trend={trend}
+                    loading={kpiLoading}
+                    onOpen={() => navigate('/wallets')}
+                />
                 <Panel
                     title="This month"
                     subtitle={monthLabel}
@@ -510,7 +573,7 @@ export function Dashboard() {
                         </Button>
                     }
                 >
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <StatTile
                             icon={ArrowDownLeftIcon}
                             label="Income"
@@ -531,16 +594,6 @@ export function Dashboard() {
                             trend={trend}
                             dataKey="expense"
                             color="var(--chart-1)"
-                            loading={kpiLoading}
-                        />
-                        <StatTile
-                            inverse
-                            icon={WalletIcon}
-                            label="Net worth"
-                            value={fmtMasked(kpis?.totalBalance || 0)}
-                            trend={trend}
-                            dataKey="netWorth"
-                            color="var(--primary-2)"
                             loading={kpiLoading}
                         />
                     </div>
@@ -638,58 +691,56 @@ export function Dashboard() {
                             <EmptyState icon={ChartPieIcon} title="No budgets this month" description="Create a budget to see how your spending is pacing." />
                         ) : (
                             <>
-                                <div>
-                                    <div className="mb-2 flex items-end justify-between gap-4">
-                                        <div>
-                                            <p className="text-xs text-muted-foreground">Overall</p>
-                                            <p className="text-xl font-semibold tabular-nums tracking-tight">{overallBudget.percentage.toFixed(0)}% used</p>
+                                <div className="flex items-center gap-5">
+                                    <RingProgress
+                                        size={112}
+                                        stroke={11}
+                                        value={overallBudget.percentage}
+                                        tone={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'primary'}
+                                        marker={overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 ? overallBudget.elapsedPercentage : undefined}
+                                        label="Overall budget used"
+                                    >
+                                        <div className="text-center leading-tight">
+                                            <p className="text-xl font-semibold tabular-nums tracking-tight">{overallBudget.percentage.toFixed(0)}%</p>
+                                            <p className="text-[11px] text-muted-foreground">used</p>
                                         </div>
-                                        <p className="text-right text-sm tabular-nums">
-                                            <span className="font-semibold">{fmtMasked(overallBudget.totalSpent)}</span>
-                                            <span className="text-muted-foreground"> / {fmtMasked(overallBudget.totalBudget)}</span>
+                                    </RingProgress>
+                                    <div className="min-w-0 space-y-1">
+                                        <p className="text-xs text-muted-foreground">Overall</p>
+                                        <p className="truncate text-lg font-semibold tabular-nums tracking-tight">
+                                            {fmtMasked(overallBudget.totalSpent)}
+                                            <span className="text-sm font-normal text-muted-foreground"> / {fmtMasked(overallBudget.totalBudget)}</span>
+                                        </p>
+                                        <p className={`text-xs ${overallBudget.isAheadOfPace ? 'text-warning' : 'text-muted-foreground'}`}>
+                                            {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100
+                                                ? `${overallBudget.isAheadOfPace ? 'Spending faster than the month' : 'On pace'} · dot marks ${overallBudget.elapsedPercentage.toFixed(0)}% of the month`
+                                                : overallBudget.elapsedPercentage >= 100 ? 'Month closed' : 'Upcoming month'}
                                         </p>
                                     </div>
-                                    <div className="relative">
-                                        <HeroProgress
-                                            size="lg"
-                                            value={Math.min(overallBudget.percentage, 100)}
-                                            color={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'primary'}
-                                            aria-label="Overall budget progress"
-                                        />
-                                        {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 && (
-                                            <div
-                                                className="absolute -top-1 -bottom-1 w-0.5 rounded-full bg-foreground/70"
-                                                style={{ left: `${overallBudget.elapsedPercentage}%` }}
-                                                title={`${overallBudget.elapsedPercentage.toFixed(0)}% of the month has passed`}
-                                            />
-                                        )}
-                                    </div>
-                                    <p className={`mt-2 text-xs ${overallBudget.isAheadOfPace ? 'text-warning' : 'text-muted-foreground'}`}>
-                                        {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100
-                                            ? `${overallBudget.isAheadOfPace ? 'Spending faster than the month' : 'On pace'} · ${overallBudget.elapsedPercentage.toFixed(0)}% of the month has passed`
-                                            : overallBudget.elapsedPercentage >= 100 ? 'Month closed' : 'Upcoming month'}
-                                    </p>
                                 </div>
-                                <div className="divide-y divide-border border-t border-border">
+                                <div className="grid grid-cols-1 gap-1 border-t border-border pt-3 sm:grid-cols-2">
                                     {budgetsBySpent.map((b) => (
                                         <button
                                             key={b.id}
                                             type="button"
                                             onClick={() => openBudgetTransactions(b)}
-                                            className="block w-full py-3 text-left transition-colors hover:bg-muted/50"
+                                            className="flex w-full items-center gap-3 rounded-2xl p-2 text-left transition-colors hover:bg-muted"
                                         >
-                                            <div className="mb-2 flex items-center justify-between gap-3">
-                                                <span className="truncate text-sm font-medium">{b.category?.name || 'Unknown'}</span>
-                                                <span className="shrink-0 text-xs tabular-nums text-muted-foreground">
-                                                    <span className="font-medium text-foreground">{fmtMasked(b.spent)}</span> / {fmtMasked(b.amount)} · {b.percentage.toFixed(0)}%
+                                            <RingProgress
+                                                size={44}
+                                                stroke={5}
+                                                value={b.percentage}
+                                                tone={b.percentage > 90 ? 'danger' : b.percentage > 75 ? 'warning' : 'primary'}
+                                                label={`${b.category?.name} budget used`}
+                                            >
+                                                <span className="text-[10px] font-semibold tabular-nums">{b.percentage.toFixed(0)}%</span>
+                                            </RingProgress>
+                                            <span className="min-w-0">
+                                                <span className="block truncate text-sm font-medium">{b.category?.name || 'Unknown'}</span>
+                                                <span className="block truncate text-xs tabular-nums text-muted-foreground">
+                                                    <span className="text-foreground">{fmtMasked(b.spent)}</span> / {fmtMasked(b.amount)}
                                                 </span>
-                                            </div>
-                                            <HeroProgress
-                                                size="sm"
-                                                value={Math.min(b.percentage, 100)}
-                                                color={b.percentage > 90 ? 'danger' : b.percentage > 75 ? 'warning' : 'primary'}
-                                                aria-label={`${b.category?.name} budget`}
-                                            />
+                                            </span>
                                         </button>
                                     ))}
                                 </div>
@@ -699,7 +750,7 @@ export function Dashboard() {
                 </Panel>
 
                 </div>
-                <div className="space-y-4 xl:col-span-5 xl:col-start-1 xl:row-start-1">
+                <div className="space-y-4 xl:col-span-6 xl:col-start-1 xl:row-start-1">
                     <TrendChart />
                 <Panel
                     title="Top expenses"

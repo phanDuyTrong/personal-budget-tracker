@@ -411,3 +411,60 @@ export function ViewToggle({ value, onChange, className = 'bg-card' }) {
         </Tabs>
     );
 }
+
+// ── RingProgress: donut-style progress with a soft gradient stroke ──
+const RING_TONE = { primary: 'var(--primary)', warning: 'var(--warning)', danger: 'var(--destructive)' };
+
+export function RingProgress({ value = 0, size = 44, stroke = 5, tone = 'primary', marker, label, children }) {
+    const id = 'ring' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
+    const r = (size - stroke) / 2;
+    const c = 2 * Math.PI * r;
+    const pct = Math.max(0, Math.min(Number(value) || 0, 100));
+    const color = RING_TONE[tone] || RING_TONE.primary;
+    const angle = typeof marker === 'number' ? (Math.max(0, Math.min(marker, 100)) / 100) * 2 * Math.PI : null;
+    return (
+        <div
+            className="relative shrink-0"
+            style={{ width: size, height: size }}
+            role="progressbar"
+            aria-label={label}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(Number(value) || 0)}
+        >
+            <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="-rotate-90" aria-hidden="true">
+                <defs>
+                    <linearGradient id={id} x1="0" y1="0" x2="1" y2="1">
+                        <stop offset="0%" style={{ stopColor: `color-mix(in oklab, ${color} 55%, white)` }} />
+                        <stop offset="100%" style={{ stopColor: color }} />
+                    </linearGradient>
+                </defs>
+                <circle cx={size / 2} cy={size / 2} r={r} fill="none" strokeWidth={stroke} className="stroke-foreground/10" />
+                {pct > 0 && (
+                    <circle
+                        cx={size / 2}
+                        cy={size / 2}
+                        r={r}
+                        fill="none"
+                        stroke={`url(#${id})`}
+                        strokeWidth={stroke}
+                        strokeLinecap="round"
+                        strokeDasharray={c}
+                        strokeDashoffset={c * (1 - pct / 100)}
+                        style={{ transition: 'stroke-dashoffset 600ms ease' }}
+                    />
+                )}
+                {angle !== null && (
+                    <circle
+                        cx={size / 2 + r * Math.cos(angle)}
+                        cy={size / 2 + r * Math.sin(angle)}
+                        r={stroke / 2 + 1.5}
+                        className="fill-foreground stroke-card"
+                        strokeWidth={2}
+                    />
+                )}
+            </svg>
+            {children && <div className="absolute inset-0 flex items-center justify-center">{children}</div>}
+        </div>
+    );
+}

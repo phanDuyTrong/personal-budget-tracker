@@ -3,6 +3,18 @@
 @import "@fontsource/be-vietnam-pro/500.css";
 @import "@fontsource/be-vietnam-pro/600.css";
 @import "@fontsource/be-vietnam-pro/700.css";
+@import "@radix-ui/colors/gray.css";
+@import "@radix-ui/colors/mauve.css";
+@import "@radix-ui/colors/slate.css";
+@import "@radix-ui/colors/sage.css";
+@import "@radix-ui/colors/olive.css";
+@import "@radix-ui/colors/sand.css";
+@import "@radix-ui/colors/gray-dark.css";
+@import "@radix-ui/colors/mauve-dark.css";
+@import "@radix-ui/colors/slate-dark.css";
+@import "@radix-ui/colors/sage-dark.css";
+@import "@radix-ui/colors/olive-dark.css";
+@import "@radix-ui/colors/sand-dark.css";
 
 @custom-variant dark (.dark &);
 
@@ -12,9 +24,9 @@
    var(--chart-N). applyAccentColor() overrides --primary/--ring/--chart-1. */
 :root {
   --radius: 1rem;
-  --background: #f3f3f1;
+  --background: color-mix(in oklab, var(--n-2) 50%, var(--n-3));
   /* panel: the grey tray that groups white cards (reference: dashboard v2) */
-  --panel: #e9e9e6;
+  --panel: var(--n-4);
   /* inverse: the dark highlight card */
   --inverse: #2b1c14;
   --inverse-foreground: #fafafa;
@@ -26,26 +38,26 @@
      the user's accent colour */
   --primary-2: color-mix(in oklab, var(--primary) 55%, #ffffff);
   --primary-3: color-mix(in oklab, var(--primary) 22%, #ffffff);
-  --foreground: #171717;
+  --foreground: var(--n-12);
   --card: #ffffff;
-  --card-foreground: #171717;
+  --card-foreground: var(--n-12);
   --popover: #ffffff;
-  --popover-foreground: #171717;
+  --popover-foreground: var(--n-12);
   --primary: #ff5722;
   --primary-foreground: #ffffff;
-  --secondary: #f0f0ee;
-  --secondary-foreground: #171717;
-  --muted: #f0f0ee;
-  --muted-foreground: #6b6b6b;
-  --accent: #f0f0ee;
-  --accent-foreground: #171717;
+  --secondary: var(--n-3);
+  --secondary-foreground: var(--n-12);
+  --muted: var(--n-3);
+  --muted-foreground: var(--n-11);
+  --accent: var(--n-3);
+  --accent-foreground: var(--n-12);
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --success: #22c55e;
   --success-foreground: #ffffff;
   --warning: #f59e0b;
-  --border: #e4e4e1;
-  --input: #e4e4e1;
+  --border: var(--n-5);
+  --input: var(--n-6);
   --ring: #ff5722;
   --chart-1: var(--primary);
   --chart-2: #22c55e;
@@ -55,28 +67,114 @@
 }
 
 :is(.dark, [data-theme="dark"]) {
-  --background: #080808;
-  --panel: #161616;
+  --background: color-mix(in oklab, var(--n-1) 55%, #000);
+  --panel: var(--n-2);
   --inverse: #4a2a18;
   --chart-muted: #4a423a;
-  --field: #303030;
-  --raised: #4a4a4a;
-  --foreground: #fafafa;
-  --card: #242424;
-  --card-foreground: #fafafa;
-  --popover: #1d1d1d;
-  --popover-foreground: #fafafa;
-  --secondary: #323232;
-  --secondary-foreground: #fafafa;
-  --muted: #323232;
-  --muted-foreground: #b4b4b4;
-  --accent: #363636;
-  --accent-foreground: #fafafa;
-  --border: #363636;
-  --input: #4a4a4a;
+  --field: var(--n-5);
+  --raised: var(--n-7);
+  --foreground: var(--n-12);
+  --card: var(--n-3);
+  --card-foreground: var(--n-12);
+  --popover: var(--n-3);
+  --popover-foreground: var(--n-12);
+  --secondary: var(--n-5);
+  --secondary-foreground: var(--n-12);
+  --muted: var(--n-5);
+  --muted-foreground: var(--n-11);
+  --accent: var(--n-6);
+  --accent-foreground: var(--n-12);
+  --border: var(--n-6);
+  --input: var(--n-7);
   /* lighter steps of the accent, blended toward the card colour */
   --primary-2: color-mix(in oklab, var(--primary) 62%, var(--card));
   --primary-3: color-mix(in oklab, var(--primary) 30%, var(--card));
+}
+
+/* Neutral scale: Radix gray family chosen in Settings (html[data-gray]). Steps flip with .dark. */
+:root {
+  --n-1: var(--gray-1);
+  --n-2: var(--gray-2);
+  --n-3: var(--gray-3);
+  --n-4: var(--gray-4);
+  --n-5: var(--gray-5);
+  --n-6: var(--gray-6);
+  --n-7: var(--gray-7);
+  --n-8: var(--gray-8);
+  --n-9: var(--gray-9);
+  --n-10: var(--gray-10);
+  --n-11: var(--gray-11);
+  --n-12: var(--gray-12);
+}
+:root[data-gray="mauve"] {
+  --n-1: var(--mauve-1);
+  --n-2: var(--mauve-2);
+  --n-3: var(--mauve-3);
+  --n-4: var(--mauve-4);
+  --n-5: var(--mauve-5);
+  --n-6: var(--mauve-6);
+  --n-7: var(--mauve-7);
+  --n-8: var(--mauve-8);
+  --n-9: var(--mauve-9);
+  --n-10: var(--mauve-10);
+  --n-11: var(--mauve-11);
+  --n-12: var(--mauve-12);
+}
+:root[data-gray="slate"] {
+  --n-1: var(--slate-1);
+  --n-2: var(--slate-2);
+  --n-3: var(--slate-3);
+  --n-4: var(--slate-4);
+  --n-5: var(--slate-5);
+  --n-6: var(--slate-6);
+  --n-7: var(--slate-7);
+  --n-8: var(--slate-8);
+  --n-9: var(--slate-9);
+  --n-10: var(--slate-10);
+  --n-11: var(--slate-11);
+  --n-12: var(--slate-12);
+}
+:root[data-gray="sage"] {
+  --n-1: var(--sage-1);
+  --n-2: var(--sage-2);
+  --n-3: var(--sage-3);
+  --n-4: var(--sage-4);
+  --n-5: var(--sage-5);
+  --n-6: var(--sage-6);
+  --n-7: var(--sage-7);
+  --n-8: var(--sage-8);
+  --n-9: var(--sage-9);
+  --n-10: var(--sage-10);
+  --n-11: var(--sage-11);
+  --n-12: var(--sage-12);
+}
+:root[data-gray="olive"] {
+  --n-1: var(--olive-1);
+  --n-2: var(--olive-2);
+  --n-3: var(--olive-3);
+  --n-4: var(--olive-4);
+  --n-5: var(--olive-5);
+  --n-6: var(--olive-6);
+  --n-7: var(--olive-7);
+  --n-8: var(--olive-8);
+  --n-9: var(--olive-9);
+  --n-10: var(--olive-10);
+  --n-11: var(--olive-11);
+  --n-12: var(--olive-12);
+}
+:root[data-gray="sand"] {
+  --n-1: var(--sand-1);
+  --n-2: var(--sand-2);
+  --n-3: var(--sand-3);
+  --n-4: var(--sand-4);
+  --n-5: var(--sand-5);
+  --n-6: var(--sand-6);
+  --n-7: var(--sand-7);
+  --n-8: var(--sand-8);
+  --n-9: var(--sand-9);
+  --n-10: var(--sand-10);
+  --n-11: var(--sand-11);
+  --n-12: var(--sand-12);
 }
 
 @theme inline {

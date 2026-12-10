@@ -19,7 +19,7 @@ import { Tabs, Tab } from "@/components/ui/compat";
 import { Chip } from "@/components/ui/compat";
 import { Card } from "@/components/ui/compat";
 import { Tooltip } from "@/components/ui/compat";
-import { useSettingsStore, ACCENT_COLORS } from "@/stores/settingsStore";
+import { useSettingsStore, ACCENT_COLORS, GRAY_SCALES } from "@/stores/settingsStore";
 import { useT } from "@/hooks/useTranslation";
 import { useWallets } from "@/features/wallets/hooks";
 import { supabase } from "@/lib/supabase";
@@ -634,6 +634,8 @@ export function Settings() {
     setAccentColor,
     theme,
     setTheme,
+    grayScale,
+    setGrayScale,
   } = useSettingsStore();
 
   const [rateInput, setRateInput] = useState(String(exchangeRate));
@@ -694,6 +696,33 @@ export function Settings() {
                     />
                     <span className="font-mono uppercase">{accentColor}</span>
                   </label>
+                </div>
+              </SettingRow>
+              <SettingRow icon={SwatchIcon} title="Neutral tone" description="The grey family used for backgrounds, borders and secondary text" stacked>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Neutral tone">
+                  {GRAY_SCALES.map((g) => {
+                    const active = (grayScale || "gray") === g.value;
+                    return (
+                      <button
+                        key={g.value}
+                        type="button"
+                        role="radio"
+                        aria-checked={active}
+                        onClick={() => setGrayScale(g.value)}
+                        className={`flex flex-col gap-2 rounded-2xl p-2 text-left transition-colors ${active ? "bg-muted ring-2 ring-primary" : "hover:bg-muted"}`}
+                      >
+                        <span className="flex h-7 overflow-hidden rounded-[8px]">
+                          {[3, 6, 9, 12].map((step) => (
+                            <span key={step} className="flex-1" style={{ background: `var(--${g.value}-${step})` }} />
+                          ))}
+                        </span>
+                        <span className="flex items-center justify-between px-0.5 text-xs font-medium">
+                          {g.name}
+                          {active && <CheckIcon className="h-3.5 w-3.5 text-primary" />}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </SettingRow>
             </Tile>

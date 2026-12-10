@@ -109,6 +109,7 @@ function collectCategoryAndDescendantIds(categories, selectedId) {
 
 function DonutChart({ data, total, formatAmount }) {
     const [activeIndex, setActiveIndex] = useState(0);
+    const gid = 'donut' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
     const activeItem = data[activeIndex] || data[0];
 
     if (data.length === 0) {
@@ -120,6 +121,14 @@ function DonutChart({ data, total, formatAmount }) {
             <div className="relative h-72 w-72 overflow-visible [&_.recharts-sector]:cursor-pointer [&_.recharts-surface]:!overflow-visible [&_.recharts-wrapper]:!overflow-visible">
                 <ResponsiveContainer width="100%" height="100%">
                     <PieChart margin={{ top: 24, right: 24, bottom: 24, left: 24 }}>
+                        <defs>
+                            {data.map((entry, i) => (
+                                <linearGradient key={entry.name} id={`${gid}-${i}`} x1="0" y1="0" x2="1" y2="1">
+                                    <stop offset="0%" style={{ stopColor: `color-mix(in oklab, ${entry.color} 70%, white)` }} />
+                                    <stop offset="100%" style={{ stopColor: entry.color }} />
+                                </linearGradient>
+                            ))}
+                        </defs>
                         <Pie
                             data={data}
                             dataKey="value"
@@ -136,8 +145,8 @@ function DonutChart({ data, total, formatAmount }) {
                             onMouseEnter={(_, index) => setActiveIndex(index)}
                             onMouseLeave={() => setActiveIndex(0)}
                         >
-                            {data.map((entry) => (
-                                <Cell key={entry.name} fill={entry.color} />
+                            {data.map((entry, i) => (
+                                <Cell key={entry.name} fill={`url(#${gid}-${i})`} />
                             ))}
                         </Pie>
                     </PieChart>
