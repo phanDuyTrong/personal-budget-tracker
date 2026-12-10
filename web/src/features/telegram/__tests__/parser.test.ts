@@ -428,3 +428,30 @@ describe("smart capture (history, contacts, transfer phrases)", () => {
     expect(parse("nạp 4G 20k").type).toBe("expense");
   });
 });
+
+describe("review fixes", () => {
+  const ctx = {
+    ...context,
+    categories: [...context.categories, { id: "cat-transfer", name: "Chuyển tiền", type: "expense" }],
+  };
+  const parse = (text: string) => {
+    const result = parseTelegramTransaction(text, ctx);
+    if (!result.ok) throw new Error(result.reason);
+    return result;
+  };
+
+  it("cash withdrawals stay transfers", () => {
+    expect(parse("rút 2tr").type).toBe("transfer");
+    expect(parse("rút 500k từ techcombank").type).toBe("transfer");
+  });
+
+  it("chuyển to cash is a transfer even without 'từ'", () => {
+    const result = parse("chuyển 2tr qua tiền mặt");
+    expect(result.type).toBe("transfer");
+    expect(result.toWalletId).toBe("wallet-cash");
+  });
+
+  it("a phone top-up through 'nạp tiền vào tk điện thoại' stays an expense", () => {
+    expect(parse("nạp tiền vào tk điện thoại 100k").type).toBe("expense");
+  });
+});

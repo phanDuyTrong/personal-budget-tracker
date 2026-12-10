@@ -219,6 +219,31 @@ export const ACCEPT_CONFIDENCE = 0.3;
 // "none". Summing over neighbours (instead of keeping the single best match)
 // lets a habit ("quán xá → Dịch vụ") beat one coincidental look-alike.
 // An identical note (same important words) is reused outright.
+const tokenKeyCache = new Map<string, string>();
+function tokenKey(description: string) {
+  let key = tokenKeyCache.get(description);
+  if (key === undefined) {
+    key = importantTokens(description).join(" ");
+    if (tokenKeyCache.size > 20000) tokenKeyCache.clear();
+    tokenKeyCache.set(description, key);
+  }
+  return key;
+}
+
+// The contact to fill when the parser found none. Never for transfers, and
+// never for a debt naming someone the parser could not match: a loan booked
+// on the wrong person is worse than a question. Everyday spending with an
+// unknown companion ("ăn với anh Tấn") keeps the user's habit, which the
+// backtest shows is what they pick (asking there would hit ~1 in 4 notes).
+export function habitualContactFor(
+  parsed: { type: "expense" | "income" | "transfer"; contactId: string | null; isDebt: boolean; unmatched: string[] },
+  profile: Pick<SpendingPatternProfile, "contactByType">,
+) {
+  if (parsed.contactId || parsed.type === "transfer") return null;
+  if (parsed.isDebt && parsed.unmatched.includes("contact")) return null;
+  return profile.contactByType?.[parsed.type] || null;
+}
+
 export function neighborSuggestion(
   text: string,
   rows: any[],
@@ -228,13 +253,15 @@ export function neighborSuggestion(
   const idKey = field === "category" ? "category_id" : "contact_id";
   const key = importantTokens(text).join(" ");
   if (key) {
-    const same = rows.find((row) => importantTokens(row.description || "").join(" ") === key);
+    // Rows are ordered by priority (corrections first, then newest), so the
+    // first identical note wins.
+    const same = rows.find((row) => tokenKey(row.description || "") === key);
     if (same && same[idKey]) {
       return { id: same[idKey], name: same[field]?.name || "", confidence: 0.95, reason: `same note: ${same.description}` };
     }
   }
   const neighbours = rows
-    .map((row) => ({ row, similarity: scoreTextSimilarity(text, row.description || "", stats) }))
+    .map((row) => ({ row, similarity: scoreTextSimilarity(text, row.description || "", stats) * (row.weight || 1) }))
     .filter((item) => item.similarity >= MIN_MEANINGFUL_SIMILARITY)
     .sort((a, b) => b.similarity - a.similarity)
     .slice(0, NEIGHBOR_K);
@@ -392,9 +419,27 @@ export function computeSpendingPatternProfile(
     });
   }
 
+  // Corrections made through the bot outrank plain history (weight 3, and
+  // listed first so an identical corrected note is reused outright).
+  const correctionRows = memoryError
+    ? []
+    : (memoryRows || [])
+      .filter((memory: any) => memory.parsed_payload?.corrected_by)
+      .map((memory: any) => {
+        const parsed = memory.parsed_payload;
+        return {
+          description: memory.source_text || "",
+          category_id: parsed.category_id || null,
+          contact_id: parsed.contact_id || null,
+          category: { name: parsed.category_name || "" },
+          contact: { name: parsed.contact_name || "" },
+          weight: 3,
+        };
+      });
+  const votingRows = [...correctionRows, ...(data || [])];
   return {
-    category: neighborSuggestion(text, data || [], stats, "category"),
-    contact: neighborSuggestion(text, data || [], stats, "contact"),
+    category: neighborSuggestion(text, votingRows, stats, "category"),
+    contact: neighborSuggestion(text, votingRows, stats, "contact"),
     contactByType: mostUsedContactByType(data || []),
     wallet: suggestionFromScores(walletScores, 0.65),
     examples,

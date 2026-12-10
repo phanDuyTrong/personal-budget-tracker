@@ -77,9 +77,12 @@ const INCOME_KEYWORDS = [
   "paid back",
 ];
 
-// Bare "nap"/"rut"/"chuyen" used to live here and turned "nạp tiền điện
-// thoại" or "nạp 4G" into transfers. Only explicit phrases count now.
+// Bare "nap" used to live here and turned "nạp tiền điện thoại" or "nạp 4G"
+// into transfers; it now needs two wallets (see detectType). "rút"/"chuyển"
+// still mean a transfer on their own ("rút 2tr", "chuyển 2tr qua tiền mặt").
 const TRANSFER_KEYWORDS = [
+  "chuyen",
+  "rut",
   "chuyen tien",
   "chuyen khoan",
   "transfer",
@@ -95,6 +98,8 @@ const TRANSFER_PHRASES: Array<{ pattern: RegExp; from: string; to: string }> = [
   { pattern: /\bdoi tien mat\b/, from: "tai khoan", to: "tien mat" },
   { pattern: /\b(?:nap|nop) tien vao (?:tk|tai khoan)\b/, from: "tien mat", to: "tai khoan" },
 ];
+// "nạp tiền vào tk điện thoại / game" is a top-up, not a bank deposit.
+const TOP_UP_WORDS = /\b(?:dien thoai|dt|4g|5g|sim|game|the cao|data)\b/;
 const DATE_WORDS = ["hom nay", "today", "hom qua", "yesterday"];
 const DEBT_KEYWORDS = [
   "cho muon",
@@ -259,7 +264,7 @@ function detectType(
   if (TRANSFER_KEYWORDS.some((keyword) => normalized.includes(keyword))) {
     return "transfer";
   }
-  if (/\b(?:chuyen|rut|nap)\b/.test(normalized)) {
+  if (/\bnap\b/.test(normalized)) {
     // A bare verb is a transfer only when both sides name wallets
     // ("chuyển 500k tài khoản qua tiền mặt"), never for "nạp tiền điện thoại".
     const { fromWallet, toWallet } = findWalletsAroundTransferConnector(
@@ -658,7 +663,9 @@ export function parseTelegramTransaction(
     (wallet) => !wallet.type || wallet.type !== "deleted",
   );
   const normalizedInput = normalizeText(input);
-  const phrase = TRANSFER_PHRASES.find((rule) => rule.pattern.test(normalizedInput));
+  const phrase = TOP_UP_WORDS.test(normalizedInput)
+    ? undefined
+    : TRANSFER_PHRASES.find((rule) => rule.pattern.test(normalizedInput));
   const phraseFrom = phrase ? findExactByName(wallets, phrase.from) : null;
   const phraseTo = phrase ? findExactByName(wallets, phrase.to) : null;
   const type = phrase || /\bchuyen tien\b/.test(normalizedInput)

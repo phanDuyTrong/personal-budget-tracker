@@ -11,6 +11,7 @@ import {
 import {
   buildCorpusStats,
   computeSpendingPatternProfile,
+  habitualContactFor,
   scoreTextSimilarity,
   type FieldSuggestion,
   type SpendingPatternProfile,
@@ -1753,6 +1754,7 @@ async function loadTransactionHistory(userId: string, maxRows = 5000) {
       )
       .eq("user_id", userId)
       .order("created_at", { ascending: false })
+      .order("id", { ascending: true })
       .range(from, from + 999);
     if (error) return { data: null, error };
     rows.push(...(data || []));
@@ -1964,8 +1966,8 @@ function applySpendingPatternProfile(
   }
   // No one named in the message: use the contact this user attaches most
   // often for this type (backtest: 63% -> 82% vs. nearest-note guessing).
-  const habitualContact = profile.contactByType?.[next.type];
-  if (!next.contactId && habitualContact) {
+  const habitualContact = habitualContactFor(next, profile);
+  if (habitualContact) {
     next.contactId = habitualContact;
     next.unmatched = next.unmatched.filter((field) => field !== "contact");
   }
