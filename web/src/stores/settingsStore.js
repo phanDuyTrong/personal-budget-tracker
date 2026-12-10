@@ -46,6 +46,7 @@ export const useSettingsStore = create(
             hideBalances: false,
             walletOrder: [],
             budgetOrder: [],
+            viewModes: {},
             setLanguage: (language) => set({ language }),
             setCurrency: (currency) => set({ currency }),
             setExchangeRate: (exchangeRate) => set({ exchangeRate }),
@@ -54,6 +55,7 @@ export const useSettingsStore = create(
             setHideBalances: (hideBalances) => set({ hideBalances }),
             setWalletOrder: (walletOrder) => set({ walletOrder }),
             setBudgetOrder: (budgetOrder) => set({ budgetOrder }),
+            setViewMode: (page, mode) => set((s) => ({ viewModes: { ...s.viewModes, [page]: mode } })),
         }),
         { name: 'bm-settings' }
     )

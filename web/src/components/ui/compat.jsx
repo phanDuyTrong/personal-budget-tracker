@@ -571,7 +571,8 @@ export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', cl
                         type="button"
                         role="tab"
                         aria-selected={isSelected}
-                        title={typeof item.props.title === 'string' ? undefined : item.key}
+                        aria-label={item.props['aria-label']}
+                        title={typeof item.props.title === 'string' ? undefined : (item.props['aria-label'] || item.key)}
                         onClick={() => onSelectionChange?.(item.key)}
                         className={cn(
                             'inline-flex items-center justify-center gap-2 rounded-full px-3.5 font-medium transition-colors',

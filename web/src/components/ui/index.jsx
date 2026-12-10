@@ -19,7 +19,10 @@ import {
     ModalFooter,
     Skeleton as HeroSkeleton,
     Chip,
+    Tabs,
+    Tab,
 } from "@/components/ui/compat";
+import { Squares2X2Icon, ListBulletIcon } from '@heroicons/react/24/outline';
 
 // ── ConfirmModal ───────────────────────────────────────────────────
 // onConfirm may return a promise: the confirm button shows a spinner and both
@@ -390,5 +393,21 @@ export function Badge({ children, variant = 'primary', className = '' }) {
         >
             {children}
         </Chip>
+    );
+}
+
+// ── Grid / list view switch, remembered per page in bm-settings ─────
+export function useViewMode(page, fallback = 'grid') {
+    const mode = useSettingsStore((s) => s.viewModes?.[page]) || fallback;
+    const setViewMode = useSettingsStore((s) => s.setViewMode);
+    return [mode, (next) => setViewMode(page, next)];
+}
+
+export function ViewToggle({ value, onChange, className = 'bg-card' }) {
+    return (
+        <Tabs selectedKey={value} onSelectionChange={onChange} aria-label="View" className={className}>
+            <Tab key="grid" aria-label="Grid view" title={<Squares2X2Icon className="h-4 w-4" />} />
+            <Tab key="list" aria-label="List view" title={<ListBulletIcon className="h-4 w-4" />} />
+        </Tabs>
     );
 }

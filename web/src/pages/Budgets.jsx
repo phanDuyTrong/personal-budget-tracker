@@ -6,8 +6,6 @@ import {
     PencilIcon, 
     TrashIcon, 
     ArchiveBoxIcon, 
-    Squares2X2Icon, 
-    ListBulletIcon, 
     EllipsisVerticalIcon 
 } from '@heroicons/react/24/outline';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
@@ -15,12 +13,10 @@ import { Button } from "@/components/ui/compat";
 import { Input as HeroInput } from "@/components/ui/compat";
 import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
 import { Skeleton } from "@/components/ui/compat";
-import { Tabs, Tab } from "@/components/ui/compat";
-import { Chip } from "@/components/ui/compat";
 import { useBudgets, useBudgetMutations } from '@/features/budgets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, PageHeader, Panel, Tile } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { TransactionModal } from '@/pages/Transactions';
@@ -120,7 +116,7 @@ export function Budgets() {
     const [year, setYearIdx] = useState(getYear(today));
 
     const [modal, setModal] = useState(null);
-    const [viewMode, setViewMode] = useState('grid');
+    const [viewMode, setViewMode] = useViewMode('budgets');
     const [confirmDel, setConfirmDel] = useState(null);
     const [transactionModal, setTransactionModal] = useState(null);
     const toast = useToast();
@@ -240,10 +236,7 @@ export function Budgets() {
                                 return <SelectItem key={String(y)} textValue={String(y)}>{y}</SelectItem>;
                             })}
                         </HeroSelect>
-                        <Tabs selectedKey={viewMode} onSelectionChange={setViewMode} aria-label="View" className="bg-card">
-                            <Tab key="grid" title={<Squares2X2Icon className="h-4 w-4" aria-label="Cards" />} />
-                            <Tab key="table" title={<ListBulletIcon className="h-4 w-4" aria-label="Table" />} />
-                        </Tabs>
+                        <ViewToggle value={viewMode} onChange={setViewMode} />
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
                             New budget
                         </Button>
@@ -338,40 +331,28 @@ export function Budgets() {
             ) : (
                 <Panel title="Category budgets">
                     <Tile className="!p-0 overflow-hidden">
-                        <div className="overflow-x-auto">
-                            <table className="w-full whitespace-nowrap text-left text-sm">
-                                <thead className="border-b border-border">
-                                    <tr className="text-xs text-muted-foreground">
-                                        <th className="px-5 py-3 font-medium">Category</th>
-                                        <th className="px-5 py-3 font-medium">Period</th>
-                                        <th className="px-5 py-3 text-right font-medium">Limit</th>
-                                        <th className="px-5 py-3 text-right font-medium">Spent</th>
-                                        <th className="px-5 py-3 font-medium">Progress</th>
-                                        <th className="px-5 py-3 text-right font-medium"><span className="sr-only">Actions</span></th>
-                                    </tr>
-                                </thead>
-                                <tbody className="divide-y divide-border">
-                                    {sortedBudgets.map(b => {
-                                        const st = statusOf(b);
-                                        return (
-                                            <tr key={b.id} className="group transition-colors hover:bg-muted/50">
-                                                <td className="px-5 py-3.5 font-medium">{b.category?.name}{b.rollover && <Chip size="sm" color="primary" className="ml-2 h-5">Rollover</Chip>}</td>
-                                                <td className="px-5 py-3.5 capitalize text-muted-foreground">{b.period}</td>
-                                                <td className="px-5 py-3.5 text-right tabular-nums">{fmt(Number(b.amount))}</td>
-                                                <td className={`px-5 py-3.5 text-right font-medium tabular-nums ${st.text}`}>{fmt(b.spent)}</td>
-                                                <td className="px-5 py-3.5">
-                                                    <div className="flex items-center gap-3">
-                                                        <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="w-28" aria-label={`${b.category?.name} used`} />
-                                                        <span className={`w-10 text-xs tabular-nums ${st.text}`}>{st.pct}%</span>
-                                                    </div>
-                                                </td>
-                                                <td className="px-5 py-3.5"><div className="flex justify-end">{actions(b)}</div></td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                        </div>
+                        <ul className="divide-y divide-border">
+                            {sortedBudgets.map(b => {
+                                const st = statusOf(b);
+                                return (
+                                    <li key={b.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
+                                        <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+                                            <p className="truncate font-medium">{b.category?.name}</p>
+                                            <p className="text-xs capitalize text-muted-foreground">{b.period}{b.rollover ? ' · rollover' : ''}</p>
+                                        </div>
+                                        <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
+                                            <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="flex-1" aria-label={`${b.category?.name} used`} />
+                                            <span className={`w-10 text-right text-xs tabular-nums ${st.text}`}>{st.pct}%</span>
+                                        </div>
+                                        <div className="shrink-0 text-right">
+                                            <p className={`text-sm font-semibold tabular-nums ${st.text}`}>{fmt(b.spent)}</p>
+                                            <p className="text-xs tabular-nums text-muted-foreground">of {fmt(Number(b.amount))}</p>
+                                        </div>
+                                        {actions(b)}
+                                    </li>
+                                );
+                            })}
+                        </ul>
                     </Tile>
                 </Panel>
             )}

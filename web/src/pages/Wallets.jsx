@@ -21,7 +21,7 @@ import {
     Field, 
     EmptyState, 
     ConfirmModal
-, PageHeader, Panel, Tile } from '@/components/ui';
+, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -135,6 +135,7 @@ export function Wallets() {
         return indexA - indexB;
     });
 
+    const [viewMode, setViewMode] = useViewMode('wallets');
     const totalBalance = wallets.reduce((s, a) => s + Number(a.liveBalance), 0);
     const assets = wallets.reduce((s, a) => s + Math.max(Number(a.liveBalance), 0), 0);
     const owed = wallets.reduce((s, a) => s + Math.min(Number(a.liveBalance), 0), 0);
@@ -145,9 +146,12 @@ export function Wallets() {
                 title="Wallets"
                 subtitle="Bank accounts, cash, cards and investments"
                 actions={
-                    <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
-                        New wallet
-                    </Button>
+                    <>
+                        <ViewToggle value={viewMode} onChange={setViewMode} />
+                        <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
+                            New wallet
+                        </Button>
+                    </>
                 }
             />
 
@@ -186,6 +190,49 @@ export function Wallets() {
                         description="Add your bank accounts, cards and cash to start tracking where your money is."
                         action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Add first wallet</Button>} />
                 </Tile>
+            ) : viewMode === 'list' ? (
+                <Panel title="Your wallets" subtitle="Live balances include every transaction">
+                    <Tile className="!p-0 overflow-hidden">
+                        <ul className="divide-y divide-border">
+                            {wallets.map(acc => {
+                                const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
+                                const isNegative = Number(acc.liveBalance) < 0;
+                                const Icon = typeInfo.icon;
+                                const share = assets > 0 && !isNegative ? (Number(acc.liveBalance) / assets) * 100 : 0;
+                                return (
+                                    <li key={acc.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary">
+                                            <Icon className="h-4 w-4" />
+                                        </span>
+                                        <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
+                                            <p className="truncate font-medium">{acc.name}</p>
+                                            <p className="text-xs text-muted-foreground">{typeInfo.label}</p>
+                                        </div>
+                                        <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
+                                            {share > 0 && (
+                                                <>
+                                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
+                                                        <div className="h-full rounded-full bg-primary-2" style={{ width: `${Math.min(share, 100)}%` }} />
+                                                    </div>
+                                                    <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
+                                                </>
+                                            )}
+                                        </div>
+                                        <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${isNegative ? 'text-destructive' : ''}`}>{fmtMasked(acc.liveBalance)}</p>
+                                        <div className="flex shrink-0 gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
+                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${acc.name}`} title="Edit" onClick={() => setModal(acc)}>
+                                                <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                            </Button>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${acc.name}`} title="Delete" onClick={() => setConfirmDel(acc)}>
+                                                <TrashIcon className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </li>
+                                );
+                            })}
+                        </ul>
+                    </Tile>
+                </Panel>
             ) : (
                 <Panel title="Your wallets" subtitle="Live balances include every transaction">
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

@@ -9,7 +9,7 @@ import { Tooltip } from "@/components/ui/compat";
 import { Chip } from "@/components/ui/compat";
 import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/compat";
 import { useCategories, useCategoryMutations } from '@/features/categories/hooks';
-import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon,  PageHeader , Panel, Tile } from '@/components/ui';
+import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon,  PageHeader , Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 
 const ICONS = [
@@ -173,6 +173,7 @@ function ReassignModal({ open, onClose, category, onReassign }) {
 
 export function Categories() {
     const [filter, setFilter] = useState('all');
+    const [viewMode, setViewMode] = useViewMode('categories');
     const [modal, setModal] = useState(null); // null | 'new' | { category, parentCategory? }
     const [confirmDel, setConfirmDel] = useState(null);
     const [reassignModal, setReassignModal] = useState(null);
@@ -218,6 +219,7 @@ export function Categories() {
                             <Tab key="expense" title="Expense" />
                             <Tab key="income" title="Income" />
                         </Tabs>
+                        <ViewToggle value={viewMode} onChange={setViewMode} />
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal({ category: null, parentCategory: null })}>
                             New category
                         </Button>
@@ -231,6 +233,56 @@ export function Categories() {
                 <Tile>
                     <EmptyState icon={TagIcon} title="No categories" description="Add categories to organize your transactions." action={<Button color="primary" onClick={() => setModal({ category: null, parentCategory: null })} startContent={<PlusIcon className="h-4 w-4" />}>Add category</Button>} />
                 </Tile>
+            ) : viewMode === 'list' ? (
+                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group">
+                    <Tile className="!p-0 overflow-hidden">
+                        <ul className="divide-y divide-border">
+                            {filtered.map(cat => (
+                                <li key={cat.id}>
+                                    <div className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${displayCategoryColor(cat)}1f`, color: displayCategoryColor(cat) }}>
+                                            <DynamicIcon name={cat.icon} className="h-4 w-4" />
+                                        </span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate font-medium">{cat.name}</p>
+                                            <p className="text-xs text-muted-foreground">{(cat.children || []).length} sub-categor{(cat.children || []).length === 1 ? 'y' : 'ies'}</p>
+                                        </div>
+                                        <span className={`hidden rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline ${cat.type === 'income' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
+                                            {cat.type === 'income' ? 'Income' : 'Expense'}
+                                        </span>
+                                        <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
+                                            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add sub-category to ${cat.name}`} title="Add sub-category" onClick={() => setModal({ category: null, parentCategory: cat })}>
+                                                <PlusIcon className="h-4 w-4" />
+                                            </Button>
+                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${cat.name}`} title="Edit" onClick={() => setModal({ category: cat, parentCategory: null })}>
+                                                <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                            </Button>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${cat.name}`} title="Delete" onClick={() => setConfirmDel(cat)}>
+                                                <TrashIcon className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                    </div>
+                                    {(cat.children || []).map(sub => (
+                                        <div key={sub.id} className="group flex items-center gap-3 py-2 pl-14 pr-4 transition-colors hover:bg-muted/40 sm:pl-[68px] sm:pr-5">
+                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${displayCategoryColor(sub)}1f`, color: displayCategoryColor(sub) }}>
+                                                <DynamicIcon name={sub.icon} className="h-3.5 w-3.5" />
+                                            </span>
+                                            <span className="min-w-0 flex-1 truncate text-sm">{sub.name}</span>
+                                            <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
+                                                <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${sub.name}`} title="Edit" onClick={() => setModal({ category: sub, parentCategory: null })}>
+                                                    <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                                </Button>
+                                                <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${sub.name}`} title="Delete" onClick={() => setConfirmDel(sub)}>
+                                                    <TrashIcon className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </li>
+                            ))}
+                        </ul>
+                    </Tile>
+                </Panel>
             ) : (
                 <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group">
                     <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
@@ -247,7 +299,7 @@ export function Categories() {
                                         <h3 className="truncate font-medium">{cat.name}</h3>
                                         <p className="text-xs text-muted-foreground">
                                             <span className={cat.type === 'income' ? 'text-success' : 'text-destructive'}>{cat.type === 'income' ? 'Income' : 'Expense'}</span>
-                                            {' · '}{(cat.children || []).length} sub-categories
+                                            {' · '}{(cat.children || []).length} sub-categor{(cat.children || []).length === 1 ? 'y' : 'ies'}
                                         </p>
                                     </div>
                                     <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
