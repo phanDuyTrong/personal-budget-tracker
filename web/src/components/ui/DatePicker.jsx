@@ -9,12 +9,14 @@ const LABELS = {
         MONTHS_FULL: ['Tháng 1','Tháng 2','Tháng 3','Tháng 4','Tháng 5','Tháng 6','Tháng 7','Tháng 8','Tháng 9','Tháng 10','Tháng 11','Tháng 12'],
         DAYS: ['T2','T3','T4','T5','T6','T7','CN'],
         placeholderText: 'Chọn ngày...',
+        today: 'Hôm nay',
     },
     en: {
         MONTHS: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
         MONTHS_FULL: ['January','February','March','April','May','June','July','August','September','October','November','December'],
         DAYS: ['Mo','Tu','We','Th','Fr','Sa','Su'],
         placeholderText: 'Pick a date...',
+        today: 'Today',
     },
 };
 
@@ -30,16 +32,9 @@ function parseValue(value) {
     return null;
 }
 
-// All sizing is driven by this single box
-const W = 360;  // total overlay width in px
-const PAD = 16; // p-4 on each side
-const INNER = W - PAD * 2; // 328px usable inner width
-const HEADER = 52; // nav row height px
-const GRID_H = 252; // grid area height px (month-view reference)
-
 export function DatePicker({ value, onChange, label, error, className = '' }) {
     const language = useSettingsStore((st) => st.language);
-    const { MONTHS, MONTHS_FULL, DAYS, placeholderText } = LABELS[language] || LABELS.en;
+    const { MONTHS, MONTHS_FULL, DAYS, placeholderText, today: todayLabel } = LABELS[language] || LABELS.en;
     const parsed = useMemo(() => parseValue(value), [value]);
     const today = new Date();
 
@@ -48,6 +43,14 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
     const [view, setView] = useState('day');
     const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
     const [decadeStart, setDecadeStart] = useState(Math.floor(today.getFullYear() / 10) * 10);
+    const [direction, setDirection] = useState(0); // -1 back, 1 forward: which way the grid slides in
+    const shiftMonth = (delta) => {
+        setDirection(delta);
+        setCursor((c) => {
+            const m = c.month + delta;
+            return { year: c.year + Math.floor(m / 12), month: ((m % 12) + 12) % 12 };
+        });
+    };
 
     const handleOpen = () => {
         const y = parsed?.year ?? today.getFullYear();
@@ -87,32 +90,16 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
         ? `${String(parsed.day).padStart(2, '0')}/${String(parsed.month + 1).padStart(2, '0')}/${parsed.year}`
         : '';
 
-    const navBtn = 'p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-muted-foreground shrink-0';
-    const headBtn = 'font-semibold text-base px-3 py-1 rounded-xl hover:bg-primary/5 hover:text-primary transition-colors text-foreground';
-
-    // Gap constants (px) for explicit grid sizing
-    const dayGap = 4;  // gap-1
-    const gridGap = 8; // gap-2
-
-    // Day cell size (square): determined by width
-    // 7 cells + 6 gaps filling INNER px
-    const dayCellW = (INNER - 6 * dayGap) / 7; // ~43px
-
-    // Weekday header height
-    const whH = 24;
-
-    // Day grid height (6 rows of square cells + 5 gaps)
-    const dayGridH = 6 * dayCellW + 5 * dayGap; // ~281px
-
-    // Total day view height = HEADER + weekday-header + dayGridH
-    const dayTotalH = HEADER + whH + dayGap + dayGridH;
-
-    // Month/Year cell: 3 cols filling INNER
-    const moCellW = (INNER - 2 * gridGap) / 3; // ~103px
-    // 4 rows filling GRID_H
-    const moCellH = (GRID_H - 3 * gridGap) / 4; // ~60px
-
-    const moTotalH = HEADER + GRID_H;
+    const navBtn = 'flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
+    const headBtn = 'rounded-full px-3 py-1 text-sm font-semibold text-foreground transition-colors hover:bg-muted';
+    const cellBase = 'relative flex items-center justify-center rounded-full text-sm tabular-nums transition-[background-color,color,transform] duration-150 active:scale-95';
+    const pickClass = (selected, isToday, muted = false) => selected
+        ? 'bg-primary font-semibold text-primary-foreground shadow-sm'
+        : isToday
+            ? 'font-semibold text-primary hover:bg-primary/10'
+            : muted
+                ? 'text-muted-foreground/50 hover:bg-muted'
+                : 'text-foreground hover:bg-muted';
 
     // Phones: the OS date wheel/calendar is faster than a 360px popover that
     // barely fits the screen.
@@ -144,93 +131,96 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                     <button
                         type="button"
                         onClick={handleOpen}
-                        className="w-full flex items-center justify-between gap-2 px-3.5 h-11 rounded-xl border border-input bg-field hover:bg-accent transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                        className="flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-input bg-field px-3.5 text-left transition-colors hover:border-ring/50 focus-visible:border-ring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25"
                     >
-                        <span className={`text-sm font-medium ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>
+                        <span className={`text-sm tabular-nums ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>
                             {displayValue || placeholderText}
                         </span>
                         <CalendarDaysIcon className="h-4 w-4 text-muted-foreground shrink-0" />
                     </button>
                 </PopoverTrigger>
 
-                <PopoverContent className="p-0 overflow-hidden">
-                    {/* Width is forced on the INNER div, not PopoverContent (which ignores our styles in portal) */}
-
-                    {/* ── Day View ── */}
+                <PopoverContent className="w-[19rem] overflow-hidden rounded-2xl p-3 shadow-xl">
                     {view === 'day' && (
-                        <div style={{ width: `${W}px`, height: `${dayTotalH}px`, padding: `${PAD}px` }}>
-                            {/* Nav header */}
-                            <div style={{ height: `${HEADER}px` }} className="flex items-center justify-between">
-                                <button className={navBtn} onClick={() => setCursor(c => c.month === 0 ? { year: c.year - 1, month: 11 } : { ...c, month: c.month - 1 })}>
-                                    <ChevronLeftIcon className="h-5 w-5" />
+                        <div>
+                            <div className="mb-2 flex items-center justify-between">
+                                <button type="button" aria-label="Previous month" className={navBtn} onClick={() => shiftMonth(-1)}>
+                                    <ChevronLeftIcon className="h-4 w-4" />
                                 </button>
-                                <button className={headBtn} onClick={() => setView('month')}>
-                                    {MONTHS[cursor.month]} {cursor.year}
+                                <button type="button" className={headBtn} onClick={() => setView('month')}>
+                                    {MONTHS_FULL[cursor.month]} {cursor.year}
                                 </button>
-                                <button className={navBtn} onClick={() => setCursor(c => c.month === 11 ? { year: c.year + 1, month: 0 } : { ...c, month: c.month + 1 })}>
-                                    <ChevronRightIcon className="h-5 w-5" />
+                                <button type="button" aria-label="Next month" className={navBtn} onClick={() => shiftMonth(1)}>
+                                    <ChevronRightIcon className="h-4 w-4" />
                                 </button>
                             </div>
-                            {/* Weekday labels */}
-                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, ${dayCellW}px)`, gap: `${dayGap}px`, height: `${whH}px`, marginBottom: `${dayGap}px` }}>
-                                {DAYS.map(d => <div key={d} className="flex items-center justify-center text-[11px] font-semibold text-muted-foreground">{d}</div>)}
+                            <div className="grid grid-cols-7 pb-1">
+                                {DAYS.map((d) => <div key={d} className="flex h-7 items-center justify-center text-[11px] font-medium text-muted-foreground">{d}</div>)}
                             </div>
-                            {/* Day cells — explicit pixel grid so they fill width & are square */}
-                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, ${dayCellW}px)`, gridTemplateRows: `repeat(6, ${dayCellW}px)`, gap: `${dayGap}px` }}>
-                                {calendarDays.map((cell, i) => (
-                                    <button key={i} type="button" onClick={() => selectDay(cell)}
-                                        style={{ width: `${dayCellW}px`, height: `${dayCellW}px` }}
-                                        className={`rounded-lg text-sm font-bold transition-all flex items-center justify-center
-                                            ${isSel(cell.day, cell.month, cell.year) ? 'bg-primary text-white'
-                                            : isTdy(cell.day, cell.month, cell.year) ? 'ring-1 ring-primary text-primary'
-                                            : cell.cur ? 'text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'
-                                            : 'text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
-                                    >{cell.day}</button>
-                                ))}
+                            <div
+                                key={`${cursor.year}-${cursor.month}`}
+                                className="grid grid-cols-7 gap-y-0.5"
+                                style={{ animation: direction ? `${direction > 0 ? 'cal-next' : 'cal-prev'} 0.22s var(--ease-out)` : undefined }}
+                            >
+                                {calendarDays.map((cell, i) => {
+                                    const selected = isSel(cell.day, cell.month, cell.year);
+                                    const isToday = isTdy(cell.day, cell.month, cell.year);
+                                    return (
+                                        <button
+                                            key={i}
+                                            type="button"
+                                            onClick={() => selectDay(cell)}
+                                            aria-pressed={selected}
+                                            className={`${cellBase} mx-auto h-9 w-9 ${pickClass(selected, isToday, !cell.cur)}`}
+                                        >
+                                            {cell.day}
+                                            {isToday && !selected && <span className="absolute bottom-1 h-1 w-1 rounded-full bg-primary" aria-hidden="true" />}
+                                        </button>
+                                    );
+                                })}
+                            </div>
+                            <div className="mt-2 flex justify-end border-t border-border pt-2">
+                                <button
+                                    type="button"
+                                    className="rounded-full px-3 py-1.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
+                                    onClick={() => selectDay({ day: today.getDate(), month: today.getMonth(), year: today.getFullYear() })}
+                                >
+                                    {todayLabel}
+                                </button>
                             </div>
                         </div>
                     )}
 
-                    {/* ── Month View ── */}
                     {view === 'month' && (
-                        <div style={{ width: `${W}px`, height: `${moTotalH}px`, padding: `${PAD}px` }}>
-                            <div style={{ height: `${HEADER}px` }} className="flex items-center justify-between">
-                                <button className={navBtn} onClick={() => setCursor(c => ({ ...c, year: c.year - 1 }))}><ChevronLeftIcon className="h-5 w-5" /></button>
-                                <button className={headBtn} onClick={() => { setDecadeStart(Math.floor(cursor.year / 10) * 10); setView('year'); }}>{cursor.year}</button>
-                                <button className={navBtn} onClick={() => setCursor(c => ({ ...c, year: c.year + 1 }))}><ChevronRightIcon className="h-5 w-5" /></button>
+                        <div className="page-in">
+                            <div className="mb-2 flex items-center justify-between">
+                                <button type="button" aria-label="Previous year" className={navBtn} onClick={() => setCursor(c => ({ ...c, year: c.year - 1 }))}><ChevronLeftIcon className="h-4 w-4" /></button>
+                                <button type="button" className={headBtn} onClick={() => { setDecadeStart(Math.floor(cursor.year / 10) * 10); setView('year'); }}>{cursor.year}</button>
+                                <button type="button" aria-label="Next year" className={navBtn} onClick={() => setCursor(c => ({ ...c, year: c.year + 1 }))}><ChevronRightIcon className="h-4 w-4" /></button>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(3, ${moCellW}px)`, gridTemplateRows: `repeat(4, ${moCellH}px)`, gap: `${gridGap}px` }}>
-                                {MONTHS_FULL.map((m, i) => (
+                            <div className="grid grid-cols-3 gap-1.5">
+                                {MONTHS.map((m, i) => (
                                     <button key={i} type="button"
-                                        style={{ width: `${moCellW}px`, height: `${moCellH}px` }}
-                                        onClick={() => { setCursor(c => ({ ...c, month: i })); setView('day'); }}
-                                        className={`rounded-xl text-sm font-bold transition-all flex items-center justify-center
-                                            ${parsed && parsed.month === i && parsed.year === cursor.year ? 'bg-primary text-white'
-                                            : today.getMonth() === i && today.getFullYear() === cursor.year ? 'ring-1 ring-primary text-primary'
-                                            : 'text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                                        onClick={() => { setDirection(0); setCursor(c => ({ ...c, month: i })); setView('day'); }}
+                                        className={`${cellBase} h-11 ${pickClass(parsed && parsed.month === i && parsed.year === cursor.year, today.getMonth() === i && today.getFullYear() === cursor.year)}`}
                                     >{m}</button>
                                 ))}
                             </div>
                         </div>
                     )}
 
-                    {/* ── Year View ── */}
                     {view === 'year' && (
-                        <div style={{ width: `${W}px`, height: `${moTotalH}px`, padding: `${PAD}px` }}>
-                            <div style={{ height: `${HEADER}px` }} className="flex items-center justify-between">
-                                <button className={navBtn} onClick={() => setDecadeStart(d => d - 12)}><ChevronLeftIcon className="h-5 w-5" /></button>
-                                <span className="font-semibold text-base text-muted-foreground">{decadeStart} – {decadeStart + 11}</span>
-                                <button className={navBtn} onClick={() => setDecadeStart(d => d + 12)}><ChevronRightIcon className="h-5 w-5" /></button>
+                        <div className="page-in">
+                            <div className="mb-2 flex items-center justify-between">
+                                <button type="button" aria-label="Previous years" className={navBtn} onClick={() => setDecadeStart(d => d - 12)}><ChevronLeftIcon className="h-4 w-4" /></button>
+                                <span className="text-sm font-semibold text-muted-foreground">{decadeStart} – {decadeStart + 11}</span>
+                                <button type="button" aria-label="Next years" className={navBtn} onClick={() => setDecadeStart(d => d + 12)}><ChevronRightIcon className="h-4 w-4" /></button>
                             </div>
-                            <div style={{ display: 'grid', gridTemplateColumns: `repeat(3, ${moCellW}px)`, gridTemplateRows: `repeat(4, ${moCellH}px)`, gap: `${gridGap}px` }}>
+                            <div className="grid grid-cols-3 gap-1.5">
                                 {Array.from({ length: 12 }, (_, i) => decadeStart + i).map(y => (
                                     <button key={y} type="button"
-                                        style={{ width: `${moCellW}px`, height: `${moCellH}px` }}
                                         onClick={() => { setCursor(c => ({ ...c, year: y })); setView('month'); }}
-                                        className={`rounded-xl text-sm font-bold transition-all flex items-center justify-center
-                                            ${parsed?.year === y ? 'bg-primary text-white'
-                                            : today.getFullYear() === y ? 'ring-1 ring-primary text-primary'
-                                            : 'text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                                        className={`${cellBase} h-11 ${pickClass(parsed?.year === y, today.getFullYear() === y)}`}
                                     >{y}</button>
                                 ))}
                             </div>
@@ -238,7 +228,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                     )}
                 </PopoverContent>
             </Popover>
-            {error && <p className="text-xs font-bold text-danger px-1">{error}</p>}
+            {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
         </div>
     );
 }

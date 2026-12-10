@@ -309,6 +309,8 @@ body {
 @keyframes rise-in { from { opacity: 0; transform: translateY(8px); } }
 @keyframes toast-in { from { opacity: 0; transform: translateY(12px) scale(0.98); } }
 @keyframes bar-grow { from { transform: scaleX(0); } }
+@keyframes cal-next { from { opacity: 0; transform: translateX(12px); } }
+@keyframes cal-prev { from { opacity: 0; transform: translateX(-12px); } }
 @keyframes ring-draw { from { stroke-dashoffset: var(--ring-c); } }
 
 /* Bottom sheet (modals and pickers on phones); centred dialog from sm up */
