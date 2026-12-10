@@ -1,6 +1,7 @@
 // ── UI bridge: app-level primitives built on the compat layer + design tokens ──
 import React from 'react';
 import { animate } from 'animejs';
+import { useWordReveal } from '@/lib/motion';
 export { DatePicker } from './DatePicker';
 export { ErrorBoundary } from './ErrorBoundary';
 import { DynamicIcon } from './DynamicIcon';
@@ -303,10 +304,12 @@ export function Button({ variant = 'primary', size = 'md', className = '', child
 // ── Page + surface primitives ────────────────────────────────────
 // Layout language: grey page canvas → grey Panel trays → white Tiles inside.
 export function PageHeader({ title, subtitle, actions }) {
+    const titleRef = React.useRef(null);
+    useWordReveal(titleRef, typeof title === 'string' ? title : null);
     return (
         <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
-                <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[32px] md:leading-tight">{title}</h1>
+                <h1 ref={titleRef} className="text-2xl font-semibold tracking-tight text-foreground md:text-[32px] md:leading-tight">{title}</h1>
                 {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}

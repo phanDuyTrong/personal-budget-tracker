@@ -22,7 +22,7 @@ import {
     Field, 
     EmptyState, 
     ConfirmModal
-, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
+, CountUp, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -164,7 +164,7 @@ export function Wallets() {
                         </div>
                         <div>
                             <p className="text-xs text-inverse-foreground/60">{wallets.length} active wallet{wallets.length !== 1 ? 's' : ''}</p>
-                            <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight">{fmtMasked(totalBalance)}</p>
+                            <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight"><CountUp value={totalBalance} format={fmtMasked} /></p>
                         </div>
                     </Tile>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">

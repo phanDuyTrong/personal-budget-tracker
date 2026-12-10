@@ -41,6 +41,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { viFilter } from "@/lib/filters";
 import { toISODate } from "@/lib/date";
 import { parseMoneyInput } from "@/lib/money";
+import { useSlidingIndicator } from "@/lib/motion";
 import { useT } from "@/hooks/useTranslation";
 import {
   Modal,
@@ -615,14 +616,18 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
 }
 
 const TYPE_OPTIONS = [
-  { key: "expense", label: "Expense", active: "bg-raised text-destructive shadow-sm dark:text-red-400" },
-  { key: "income", label: "Income", active: "bg-raised text-success shadow-sm dark:text-green-400" },
-  { key: "transfer", label: "Transfer", active: "bg-raised text-foreground shadow-sm" },
+  { key: "expense", label: "Expense", active: "text-destructive dark:text-red-400" },
+  { key: "income", label: "Income", active: "text-success dark:text-green-400" },
+  { key: "transfer", label: "Transfer", active: "text-foreground" },
 ];
 
 function TypeSwitch({ value, onChange }) {
+  const groupRef = React.useRef(null);
+  // the white pill springs to the chosen type
+  const pillRef = useSlidingIndicator(groupRef, '[aria-checked="true"]', [value]);
   return (
-    <div role="radiogroup" aria-label="Transaction type" className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+    <div ref={groupRef} role="radiogroup" aria-label="Transaction type" className="relative grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+      <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-raised opacity-0 shadow-sm" />
       {TYPE_OPTIONS.map((option) => {
         const checked = value === option.key;
         return (
@@ -632,7 +637,7 @@ function TypeSwitch({ value, onChange }) {
             role="radio"
             aria-checked={checked}
             onClick={() => onChange(option.key)}
-            className={`h-10 rounded-full text-sm font-medium transition-colors ${checked ? option.active : "text-muted-foreground hover:text-foreground"}`}
+            className={`relative z-[1] h-10 rounded-full text-sm font-medium transition-colors ${checked ? option.active : "text-muted-foreground hover:text-foreground"}`}
           >
             {option.label}
           </button>

@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/compat";
 import { useBudgets, useBudgetMutations } from '@/features/budgets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, PageHeader, Panel, RingProgress, Tile, ViewToggle, useViewMode } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, CountUp, PageHeader, Panel, RingProgress, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { TransactionModal } from '@/pages/Transactions';
@@ -251,7 +251,7 @@ export function Budgets() {
                             <span className="text-xs text-inverse-foreground/60">{budgetSummary.totalPct}% of all budgets</span>
                         </div>
                         <p className="truncate text-3xl font-semibold tabular-nums tracking-tight">
-                            {fmt(budgetSummary.totalSpent)}
+                            <CountUp value={budgetSummary.totalSpent} format={fmt} />
                             <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(budgetSummary.totalBudget)}</span>
                         </p>
                         <Progress value={Math.min(budgetSummary.totalPct, 100)} color={overTone} size="md" className="bg-white/15" aria-label="All budgets used" />

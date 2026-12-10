@@ -2,6 +2,7 @@
 // Pages were written against HeroUI's props (onPress, isLoading, selectedKeys,
 // onSelectionChange…). These components keep those prop names so pages only
 // change their import path, while rendering shadcn-style markup from tokens.
+import { useSlidingIndicator } from '@/lib/motion';
 import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as SelectPrimitive from '@radix-ui/react-select';
@@ -566,8 +567,12 @@ export function Tab() { return null; }
 
 export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', className, 'aria-label': ariaLabel }) {
     const items = collectItems(children);
+    const listRef = React.useRef(null);
+    // the selected pill springs over to the new tab instead of jumping
+    const pillRef = useSlidingIndicator(listRef, '[aria-selected="true"]', [String(selectedKey), items.length, size]);
     return (
-        <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex items-center gap-1 rounded-full bg-muted p-1', className)}>
+        <div ref={listRef} role="tablist" aria-label={ariaLabel} className={cn('relative inline-flex items-center gap-1 rounded-full bg-muted p-1', className)}>
+            <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-raised opacity-0 shadow-sm" />
             {items.map((item) => {
                 const isSelected = String(selectedKey) === item.key;
                 return (
@@ -580,9 +585,9 @@ export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', cl
                         title={typeof item.props.title === 'string' ? undefined : (item.props['aria-label'] || item.key)}
                         onClick={() => onSelectionChange?.(item.key)}
                         className={cn(
-                            'inline-flex items-center justify-center gap-2 rounded-full px-3.5 font-medium transition-colors',
+                            'relative z-[1] inline-flex items-center justify-center gap-2 rounded-full px-3.5 font-medium transition-colors',
                             size === 'sm' ? 'h-7 text-xs' : size === 'lg' ? 'h-10 text-base' : 'h-8 text-sm',
-                            isSelected ? 'bg-raised text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                            isSelected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                             item.props.className,
                         )}
                     >

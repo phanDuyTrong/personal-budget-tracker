@@ -23,7 +23,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useGoals, useGoalMutations } from '@/features/goals/hooks';
 import { useWallets } from '@/features/wallets/hooks';
 import { useTransactionMutations } from '@/features/transactions/hooks';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, PageHeader, Panel, Tile, DatePicker as CustomDatePicker } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, CountUp, PageHeader, Panel, Tile, DatePicker as CustomDatePicker } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { parseMoneyInput } from '@/lib/money';
@@ -325,7 +325,7 @@ export function Goals() {
                             <span className="text-xs text-inverse-foreground/60">{totalPct}% of all targets</span>
                         </div>
                         <p className="truncate text-3xl font-semibold tabular-nums tracking-tight">
-                            {fmt(totalSaved)}
+                            <CountUp value={totalSaved} format={fmt} />
                             <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(totalTarget)}</span>
                         </p>
                         <Progress value={Math.min(totalPct, 100)} color="white" size="md" className="bg-white/15" aria-label="All goals progress" />
