@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/compat";
+import { Popover, PopoverTrigger, PopoverContent, useIsMobile } from "@/components/ui/compat";
 import { ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 
 const MONTHS = ['Th.1','Th.2','Th.3','Th.4','Th.5','Th.6','Th.7','Th.8','Th.9','Th.10','Th.11','Th.12'];
@@ -29,6 +29,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
     const parsed = useMemo(() => parseValue(value), [value]);
     const today = new Date();
 
+    const isMobile = useIsMobile();
     const [open, setOpen] = useState(false);
     const [view, setView] = useState('day');
     const [cursor, setCursor] = useState({ year: today.getFullYear(), month: today.getMonth() });
@@ -72,8 +73,8 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
         ? `${String(parsed.day).padStart(2, '0')}/${String(parsed.month + 1).padStart(2, '0')}/${parsed.year}`
         : '';
 
-    const navBtn = 'p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-neutral-600 dark:text-neutral-300 shrink-0';
-    const headBtn = 'font-black text-base px-3 py-1 rounded-xl hover:bg-primary/5 hover:text-primary transition-colors text-neutral-900 dark:text-white';
+    const navBtn = 'p-2 rounded-xl hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors text-muted-foreground shrink-0';
+    const headBtn = 'font-semibold text-base px-3 py-1 rounded-xl hover:bg-primary/5 hover:text-primary transition-colors text-foreground';
 
     // Gap constants (px) for explicit grid sizing
     const dayGap = 4;  // gap-1
@@ -99,6 +100,28 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
 
     const moTotalH = HEADER + GRID_H;
 
+    // Phones: the OS date wheel/calendar is faster than a 360px popover that
+    // barely fits the screen.
+    if (isMobile) {
+        return (
+            <div className={`space-y-1.5 ${className}`}>
+                {label && <label className="text-sm font-medium text-foreground">{label}</label>}
+                <div className="relative flex h-11 w-full items-center rounded-xl border border-input bg-field px-3.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
+                    <span className={`pointer-events-none truncate ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>{displayValue || 'Chọn ngày...'}</span>
+                    <CalendarDaysIcon className="pointer-events-none ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
+                    <input
+                        type="date"
+                        aria-label={label || 'Date'}
+                        value={parsed ? `${parsed.year}-${String(parsed.month + 1).padStart(2, '0')}-${String(parsed.day).padStart(2, '0')}` : ''}
+                        onChange={(event) => event.target.value && onChange(event.target.value)}
+                        className="absolute inset-0 h-full w-full cursor-pointer opacity-0"
+                    />
+                </div>
+                {error && <p role="alert" className="text-xs font-medium text-destructive">{error}</p>}
+            </div>
+        );
+    }
+
     return (
         <div className={`space-y-1.5 ${className}`}>
             {label && <label className="text-sm font-medium text-foreground">{label}</label>}
@@ -107,7 +130,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                     <button
                         type="button"
                         onClick={handleOpen}
-                        className="w-full flex items-center justify-between gap-2 px-3 h-10 rounded-lg border border-input bg-card hover:bg-accent transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
+                        className="w-full flex items-center justify-between gap-2 px-3.5 h-11 rounded-xl border border-input bg-field hover:bg-accent transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
                     >
                         <span className={`text-sm font-medium ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>
                             {displayValue || 'Chọn ngày...'}
@@ -136,7 +159,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                             </div>
                             {/* Weekday labels */}
                             <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, ${dayCellW}px)`, gap: `${dayGap}px`, height: `${whH}px`, marginBottom: `${dayGap}px` }}>
-                                {DAYS.map(d => <div key={d} className="flex items-center justify-center text-[11px] font-black text-neutral-400">{d}</div>)}
+                                {DAYS.map(d => <div key={d} className="flex items-center justify-center text-[11px] font-semibold text-muted-foreground">{d}</div>)}
                             </div>
                             {/* Day cells — explicit pixel grid so they fill width & are square */}
                             <div style={{ display: 'grid', gridTemplateColumns: `repeat(7, ${dayCellW}px)`, gridTemplateRows: `repeat(6, ${dayCellW}px)`, gap: `${dayGap}px` }}>
@@ -146,7 +169,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                                         className={`rounded-lg text-sm font-bold transition-all flex items-center justify-center
                                             ${isSel(cell.day, cell.month, cell.year) ? 'bg-primary text-white'
                                             : isTdy(cell.day, cell.month, cell.year) ? 'ring-1 ring-primary text-primary'
-                                            : cell.cur ? 'text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'
+                                            : cell.cur ? 'text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'
                                             : 'text-neutral-300 dark:text-neutral-600 hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
                                     >{cell.day}</button>
                                 ))}
@@ -170,7 +193,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                                         className={`rounded-xl text-sm font-bold transition-all flex items-center justify-center
                                             ${parsed && parsed.month === i && parsed.year === cursor.year ? 'bg-primary text-white'
                                             : today.getMonth() === i && today.getFullYear() === cursor.year ? 'ring-1 ring-primary text-primary'
-                                            : 'text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                                            : 'text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
                                     >{m}</button>
                                 ))}
                             </div>
@@ -182,7 +205,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                         <div style={{ width: `${W}px`, height: `${moTotalH}px`, padding: `${PAD}px` }}>
                             <div style={{ height: `${HEADER}px` }} className="flex items-center justify-between">
                                 <button className={navBtn} onClick={() => setDecadeStart(d => d - 12)}><ChevronLeftIcon className="h-5 w-5" /></button>
-                                <span className="font-black text-base text-neutral-600 dark:text-neutral-300">{decadeStart} – {decadeStart + 11}</span>
+                                <span className="font-semibold text-base text-muted-foreground">{decadeStart} – {decadeStart + 11}</span>
                                 <button className={navBtn} onClick={() => setDecadeStart(d => d + 12)}><ChevronRightIcon className="h-5 w-5" /></button>
                             </div>
                             <div style={{ display: 'grid', gridTemplateColumns: `repeat(3, ${moCellW}px)`, gridTemplateRows: `repeat(4, ${moCellH}px)`, gap: `${gridGap}px` }}>
@@ -193,7 +216,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                                         className={`rounded-xl text-sm font-bold transition-all flex items-center justify-center
                                             ${parsed?.year === y ? 'bg-primary text-white'
                                             : today.getFullYear() === y ? 'ring-1 ring-primary text-primary'
-                                            : 'text-neutral-900 dark:text-white hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
+                                            : 'text-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'}`}
                                     >{y}</button>
                                 ))}
                             </div>
@@ -201,7 +224,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                     )}
                 </PopoverContent>
             </Popover>
-            {error && <p className="text-[10px] font-bold text-danger px-1 uppercase tracking-wider">{error}</p>}
+            {error && <p className="text-xs font-bold text-danger px-1">{error}</p>}
         </div>
     );
 }

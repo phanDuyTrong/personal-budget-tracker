@@ -113,7 +113,7 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
                     </HeroSelect>
                 </div>
 
-                <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex gap-2 justify-end pt-4 border-t border-border">
                     <Button variant="light" onClick={onClose} isDisabled={create.isPending || update.isPending}>Cancel</Button>
                     <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Goal'}</Button>
                 </div>
@@ -184,14 +184,14 @@ function UpdateAmountModal({ open, onClose, goal }) {
                     />
                 </Field>
                 <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-neutral-500">
+                    <p className="text-xs font-semibold text-muted-foreground">
                         Preview
                     </p>
-                    <p className="mt-2 text-lg font-black text-neutral-900 dark:text-white">
+                    <p className="mt-2 text-lg font-semibold text-foreground">
                         {fmt(currentAmount)} → {fmt(previewAmount)}
                     </p>
                     {goal?.walletId && (
-                        <p className="mt-1 text-xs text-neutral-500">
+                        <p className="mt-1 text-xs text-muted-foreground">
                             This goal is linked to a wallet, so you can log the matching transaction from the Transactions or Budget flow.
                         </p>
                     )}
@@ -206,7 +206,7 @@ function UpdateAmountModal({ open, onClose, goal }) {
                                 onChange={(e) => setLogTransaction(e.target.checked)}
                                 className="rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary"
                             />
-                            <label htmlFor="log-goal-transaction" className="text-sm font-medium text-neutral-600 dark:text-neutral-300">
+                            <label htmlFor="log-goal-transaction" className="text-sm font-medium text-muted-foreground">
                                 Also log a matching transaction to the linked wallet
                             </label>
                         </div>
@@ -284,7 +284,7 @@ export function Goals() {
     }, [location.pathname, navigate, routePrefillGoal]);
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
+        <div className="space-y-8">
             <PageHeader
                 title="Goals"
                 subtitle="Track your financial milestones"
@@ -326,8 +326,8 @@ export function Goals() {
                             <GlassCard key={g.id} className="flex flex-col space-y-6 group relative">
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="flex-1 min-w-0">
-                                        <h3 className="font-black text-xl text-neutral-900 dark:text-white tracking-tight truncate leading-tight">{g.name}</h3>
-                                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-neutral-400 font-bold text-[10px] uppercase tracking-widest">
+                                        <h3 className="font-semibold text-xl text-foreground tracking-tight truncate leading-tight">{g.name}</h3>
+                                        <div className="flex flex-wrap items-center gap-1.5 mt-1 text-muted-foreground font-bold text-xs">
                                             {walletName && (
                                                 <>
                                                     <ArchiveIcon className="h-3 w-3" />
@@ -349,12 +349,12 @@ export function Goals() {
                                     <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <Tooltip content="Edit">
                                             <Button isIconOnly size="sm" variant="light" onClick={() => setModal(g)}>
-                                                <PencilIcon className="h-4 w-4 text-neutral-400" />
+                                                <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                             </Button>
                                         </Tooltip>
                                         <Tooltip content="Delete" color="danger">
                                             <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(g.id)}>
-                                                <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                                                <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
                                             </Button>
                                         </Tooltip>
                                     </div>
@@ -363,17 +363,17 @@ export function Goals() {
                                 <div className="space-y-4">
                                     <div className="flex items-end justify-between">
                                         <div className="flex flex-col">
-                                            <span className="text-3xl font-black text-neutral-900 dark:text-white tabular-nums leading-none">
+                                            <span className="text-3xl font-semibold text-foreground tabular-nums leading-none">
                                                 {fmt(g.currentAmount)}
                                             </span>
-                                            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-2">
+                                            <span className="text-xs font-bold text-muted-foreground mt-2">
                                                 Target: {fmt(g.targetAmount)}
                                             </span>
                                         </div>
                                         <div className="flex flex-col items-end">
-                                            <span className={`text-2xl font-black ${isCompleted ? 'text-success' : 'text-primary'}`}>{g.percentage}%</span>
+                                            <span className={`text-2xl font-semibold ${isCompleted ? 'text-success' : 'text-primary'}`}>{g.percentage}%</span>
                                             {g.daysLeft !== null && (
-                                                <span className={`text-[10px] font-bold uppercase tracking-widest mt-1 ${g.daysLeft < 30 ? 'text-danger' : 'text-neutral-400'}`}>
+                                                <span className={`text-xs font-bold mt-1 ${g.daysLeft < 30 ? 'text-danger' : 'text-muted-foreground'}`}>
                                                     {g.daysLeft} days left
                                                 </span>
                                             )}
@@ -389,7 +389,7 @@ export function Goals() {
 
                                     {g.requiredMonthlySaving && !isCompleted && (
                                         <div className="bg-primary/5 rounded-2xl p-3 border border-primary/10">
-                                            <p className="text-[10px] font-bold text-primary uppercase tracking-widest text-center">
+                                            <p className="text-xs font-bold text-primary text-center">
                                                 Need to save {fmt(g.requiredMonthlySaving)} per month
                                             </p>
                                         </div>
@@ -445,7 +445,7 @@ export function Goals() {
                                     <Button 
                                         variant="light" 
                                         size="sm"
-                                        className="font-bold text-neutral-400 w-full"
+                                        className="font-bold text-muted-foreground w-full"
                                         onClick={() => handleArchive(g)}
                                         isLoading={update.isPending}
                                     >
@@ -465,18 +465,18 @@ export function Goals() {
                         onClick={() => setShowArchived(s => !s)} 
                         className="flex items-center gap-2 group"
                     >
-                        <h2 className="text-xl font-black text-neutral-400 dark:text-neutral-500 group-hover:text-neutral-900 dark:group-hover:text-white transition-colors tracking-tight uppercase tracking-widest text-sm">
+                        <h2 className="text-xl font-semibold text-muted-foreground group-hover:text-neutral-900 dark:group-hover:text-white transition-colors tracking-tight text-sm">
                             Archived Goals ({archivedGoals.length})
                         </h2>
-                        {showArchived ? <ChevronUpIcon className="h-4 w-4 text-neutral-400" /> : <ChevronDownIcon className="h-4 w-4 text-neutral-400" />}
+                        {showArchived ? <ChevronUpIcon className="h-4 w-4 text-muted-foreground" /> : <ChevronDownIcon className="h-4 w-4 text-muted-foreground" />}
                     </button>
                     
                     {showArchived && (
                         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
                             {archivedGoals.map(g => (
                                 <GlassCard key={g.id} className="p-5 opacity-60 hover:opacity-100 transition-opacity">
-                                    <h4 className="font-black text-neutral-900 dark:text-white truncate">{g.name}</h4>
-                                    <p className="text-xs font-bold text-neutral-400 mt-1 uppercase tracking-widest">{fmt(g.currentAmount)} / {fmt(g.targetAmount)}</p>
+                                    <h4 className="font-semibold text-foreground truncate">{g.name}</h4>
+                                    <p className="text-xs font-bold text-muted-foreground mt-1">{fmt(g.currentAmount)} / {fmt(g.targetAmount)}</p>
                                     <Button 
                                         variant="light" 
                                         size="sm" 

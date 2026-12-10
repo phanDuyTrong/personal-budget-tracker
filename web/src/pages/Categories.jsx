@@ -109,10 +109,10 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 )}
 
                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-neutral-500">Icon</p>
+                    <p className="text-sm font-medium text-muted-foreground">Icon</p>
                     <div className="flex flex-wrap gap-2">
                         {ICONS.map(icon => (
-                            <button key={icon} type="button" onClick={() => setForm(f => ({ ...f, icon }))} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${form.icon === icon ? 'bg-primary text-white scale-110 shadow-lg' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}>
+                            <button key={icon} type="button" onClick={() => setForm(f => ({ ...f, icon }))} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${form.icon === icon ? 'bg-primary text-white scale-110 shadow-lg' : 'bg-muted text-muted-foreground hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}>
                                 <DynamicIcon name={icon} className="h-6 w-6" />
                             </button>
                         ))}
@@ -120,7 +120,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 </div>
 
                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-neutral-500">Color</p>
+                    <p className="text-sm font-medium text-muted-foreground">Color</p>
                     <div className="flex flex-wrap gap-2">
                         {COLORS.map(color => (
                             <button
@@ -134,7 +134,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                     </div>
                 </div>
 
-                <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex gap-2 justify-end pt-4 border-t border-border">
                     <Button variant="light" onClick={onClose}>Cancel</Button>
                     <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save' : 'Create'}</Button>
                 </div>
@@ -151,7 +151,7 @@ function ReassignModal({ open, onClose, category, onReassign }) {
     return (
         <Modal open={open} onClose={onClose} title="Reassign Transactions" size="sm">
             <div className="p-6 space-y-6">
-                <p className="text-sm text-neutral-500">"{category?.name}" has linked transactions. Select a new category before deleting:</p>
+                <p className="text-sm text-muted-foreground">"{category?.name}" has linked transactions. Select a new category before deleting:</p>
                 <HeroSelect 
                     label="Reassign to"
                     selectedKeys={[newId]}
@@ -204,7 +204,7 @@ export function Categories() {
     };
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
+        <div className="space-y-8">
             <PageHeader
                 title="Categories"
                 subtitle="Organize your income and expenses"
@@ -246,12 +246,12 @@ export function Categories() {
                                     <DynamicIcon name={cat.icon} className="h-6 w-6" />
                                 </div>
                                 <div className="flex-1">
-                                    <h3 className="font-black text-neutral-900 dark:text-white tracking-tight">{cat.name}</h3>
+                                    <h3 className="font-semibold text-foreground tracking-tight">{cat.name}</h3>
                                     <div className="flex items-center gap-2 mt-1">
-                                        <Chip size="xs" variant="flat" color={cat.type === 'income' ? 'success' : 'danger'} className="h-4 text-[9px] font-black uppercase">
+                                        <Chip size="xs" variant="flat" color={cat.type === 'income' ? 'success' : 'danger'} className="h-4 text-xs font-semibold uppercase">
                                             {cat.type}
                                         </Chip>
-                                        <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">
+                                        <span className="text-xs text-muted-foreground font-bold">
                                             {(cat.children || []).length} Sub-categories
                                         </span>
                                     </div>
@@ -264,12 +264,12 @@ export function Categories() {
                                     </Tooltip>
                                     <Tooltip content="Edit">
                                         <Button isIconOnly size="sm" variant="light" onClick={() => setModal({ category: cat, parentCategory: null })}>
-                                            <PencilIcon className="h-4 w-4 text-neutral-400" />
+                                            <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                         </Button>
                                     </Tooltip>
                                     <Tooltip content="Delete" color="danger">
                                         <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(cat)}>
-                                            <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                                            <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
                                         </Button>
                                     </Tooltip>
                                 </div>
@@ -280,31 +280,31 @@ export function Categories() {
                                 <div className="px-6 pb-6 pt-2">
                                     <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
                                         {cat.children.map(sub => (
-                                            <div key={sub.id} className="relative group/sub flex flex-col items-center justify-center p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/30 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800/80 transition-all text-center">
+                                            <div key={sub.id} className="relative group/sub flex flex-col items-center justify-center p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/30 border border-border hover:bg-neutral-100 dark:hover:bg-neutral-800/80 transition-all text-center">
                                                 <div 
                                                     className="w-10 h-10 rounded-xl flex items-center justify-center mb-3 shadow-sm" 
                                                     style={{ backgroundColor: `${displayCategoryColor(sub)}20`, color: displayCategoryColor(sub) }}
                                                 >
                                                     <DynamicIcon name={sub.icon} className="h-5 w-5" />
                                                 </div>
-                                                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 truncate w-full">{sub.name}</span>
+                                                <span className="text-xs font-bold text-foreground truncate w-full">{sub.name}</span>
                                                 
                                                 <div className="absolute top-1 right-1 flex flex-col opacity-0 group-hover/sub:opacity-100 transition-opacity">
                                                     <Button isIconOnly size="xs" variant="light" onClick={() => setModal({ category: sub, parentCategory: null })}>
-                                                        <PencilIcon className="h-3 w-3 text-neutral-400" />
+                                                        <PencilIcon className="h-3 w-3 text-muted-foreground" />
                                                     </Button>
                                                     <Button isIconOnly size="xs" variant="light" color="danger" onClick={() => setConfirmDel(sub)}>
-                                                        <TrashIcon className="h-3 w-3 text-neutral-400 hover:text-danger" />
+                                                        <TrashIcon className="h-3 w-3 text-muted-foreground hover:text-danger" />
                                                     </Button>
                                                 </div>
                                             </div>
                                         ))}
                                         <button 
                                             onClick={() => setModal({ category: null, parentCategory: cat })}
-                                            className="flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-neutral-200 dark:border-neutral-800 hover:border-primary/50 hover:bg-primary/5 transition-all group/add text-neutral-400 hover:text-primary"
+                                            className="flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-border hover:border-primary/50 hover:bg-primary/5 transition-all group/add text-muted-foreground hover:text-primary"
                                         >
                                             <PlusIcon className="w-6 h-6 mb-1" />
-                                            <span className="text-[10px] font-black uppercase tracking-wider">Add Sub</span>
+                                            <span className="text-xs font-semibold">Add Sub</span>
                                         </button>
                                     </div>
                                 </div>

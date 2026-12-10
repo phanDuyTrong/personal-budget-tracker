@@ -1,4 +1,8 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
 
 @custom-variant dark (.dark &);
 
@@ -7,8 +11,21 @@
    text-muted-foreground, border-border…) and charts through
    var(--chart-N). applyAccentColor() overrides --primary/--ring/--chart-1. */
 :root {
-  --radius: 0.75rem;
-  --background: #fafafa;
+  --radius: 1rem;
+  --background: #f3f3f1;
+  /* panel: the grey tray that groups white cards (reference: dashboard v2) */
+  --panel: #e9e9e6;
+  /* inverse: the dark highlight card */
+  --inverse: #2b1c14;
+  --inverse-foreground: #fafafa;
+  --chart-muted: #e3dcd2;
+  /* field: input/select surface; raised: selected segment in a muted track */
+  --field: #ffffff;
+  --raised: #ffffff;
+  /* secondary / tertiary accent: lighter steps of --primary, so they follow
+     the user's accent colour */
+  --primary-2: color-mix(in oklab, var(--primary) 55%, #ffffff);
+  --primary-3: color-mix(in oklab, var(--primary) 22%, #ffffff);
   --foreground: #171717;
   --card: #ffffff;
   --card-foreground: #171717;
@@ -16,19 +33,19 @@
   --popover-foreground: #171717;
   --primary: #ff5722;
   --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;
+  --secondary: #f0f0ee;
   --secondary-foreground: #171717;
-  --muted: #f5f5f5;
-  --muted-foreground: #525252;
-  --accent: #f5f5f5;
+  --muted: #f0f0ee;
+  --muted-foreground: #6b6b6b;
+  --accent: #f0f0ee;
   --accent-foreground: #171717;
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --success: #22c55e;
   --success-foreground: #ffffff;
   --warning: #f59e0b;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
+  --border: #e4e4e1;
+  --input: #e4e4e1;
   --ring: #ff5722;
   --chart-1: var(--primary);
   --chart-2: #22c55e;
@@ -38,20 +55,28 @@
 }
 
 :is(.dark, [data-theme="dark"]) {
-  --background: #0a0a0a;
+  --background: #080808;
+  --panel: #161616;
+  --inverse: #4a2a18;
+  --chart-muted: #4a423a;
+  --field: #303030;
+  --raised: #4a4a4a;
   --foreground: #fafafa;
-  --card: #171717;
+  --card: #242424;
   --card-foreground: #fafafa;
-  --popover: #171717;
+  --popover: #1d1d1d;
   --popover-foreground: #fafafa;
-  --secondary: #262626;
+  --secondary: #323232;
   --secondary-foreground: #fafafa;
-  --muted: #262626;
-  --muted-foreground: #a3a3a3;
-  --accent: #262626;
+  --muted: #323232;
+  --muted-foreground: #b4b4b4;
+  --accent: #363636;
   --accent-foreground: #fafafa;
-  --border: #262626;
-  --input: #262626;
+  --border: #363636;
+  --input: #4a4a4a;
+  /* lighter steps of the accent, blended toward the card colour */
+  --primary-2: color-mix(in oklab, var(--primary) 62%, var(--card));
+  --primary-3: color-mix(in oklab, var(--primary) 30%, var(--card));
 }
 
 @theme inline {
@@ -59,6 +84,17 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --color-panel: var(--panel);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-chart-muted: var(--chart-muted);
+  --color-field: var(--field);
+  --color-primary-2: var(--primary-2);
+  --color-primary-3: var(--primary-3);
+  --color-raised: var(--raised);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -97,7 +133,7 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   @apply bg-background text-foreground antialiased;
 }
 
@@ -106,7 +142,7 @@ body {
    instead of bg-white/60 dark:bg-neutral-900/60 for reliable dark mode
    ─────────────────────────────────────────────────────────────────── */
 .glass-card {
-  @apply bg-card border border-border;
+  @apply bg-card;
 }
 
 /* ── Modal / Toast glass ─────────────────────────────────────────── */
@@ -143,3 +179,13 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* iOS Safari zooms into any focused field under 16px; keep fields at 16px on phones. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* Bottom sheet entrance (modals and pickers on phones) */
+@keyframes sheet-in { from { transform: translateY(100%); } }
+.sheet-in { animation: sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }

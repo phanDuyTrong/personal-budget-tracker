@@ -44,12 +44,12 @@ export function ToastProvider({ children }) {
                         <div
                             key={toast.id}
                             role={toast.type === 'error' ? 'alert' : 'status'}
-                            className="pointer-events-auto flex items-center gap-4 rounded-[1.5rem] p-4 shadow-2xl glass-modal backdrop-blur-2xl animate-in slide-in-from-right-full duration-300"
+                            className="pointer-events-auto flex items-center gap-4 rounded-3xl p-4 shadow-2xl glass-modal backdrop-blur-2xl animate-in slide-in-from-right-full duration-300"
                         >
                             <div style={{ background: bg, color }} className="p-2 rounded-xl shrink-0">
                                 {icons[toast.type]}
                             </div>
-                            <span className="flex-1 text-sm font-bold tracking-tight text-neutral-900 dark:text-white">
+                            <span className="flex-1 text-sm font-bold tracking-tight text-foreground">
                                 {toast.message}
                             </span>
                             {toast.actionLabel && (
@@ -58,7 +58,7 @@ export function ToastProvider({ children }) {
                                         toast.onAction?.();
                                         remove(toast.id);
                                     }}
-                                    className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-black text-white transition-colors hover:bg-primary dark:bg-white dark:text-neutral-950"
+                                    className="rounded-full bg-neutral-900 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-primary dark:bg-white dark:text-neutral-950"
                                 >
                                     {toast.actionLabel}
                                 </button>
@@ -66,7 +66,7 @@ export function ToastProvider({ children }) {
                             <button
                                 onClick={() => remove(toast.id)}
                                 aria-label="Dismiss notification"
-                                className="shrink-0 text-neutral-400 transition-colors hover:text-neutral-600 dark:hover:text-neutral-200"
+                                className="shrink-0 text-muted-foreground transition-colors hover:text-neutral-600 dark:hover:text-neutral-200"
                             >
                                 <XMarkIcon className="h-5 w-5" />
                             </button>

@@ -18,7 +18,7 @@ export function DataTable({ columns, data, isLoading, empty, getRowId, isRowSele
     return (
         <div className="max-h-[70vh] overflow-auto">
             <Table aria-label={ariaLabel} style={minWidth ? { minWidth } : undefined}>
-                <TableHeader className="sticky top-0 z-10 bg-muted">
+                <TableHeader className="sticky top-0 z-10 bg-card">
                     {table.getHeaderGroups().map((group) => (
                         <TableRow key={group.id} className="hover:bg-transparent">
                             {group.headers.map((header) => (

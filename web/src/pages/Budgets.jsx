@@ -104,10 +104,10 @@ function BudgetModal({ open, onClose, budget }) {
 
                 <div className="flex items-center gap-2">
                     <input type="checkbox" id="rollover" checked={form.rollover} onChange={e => handleFormChange('rollover', e.target.checked)} className="rounded border-neutral-300 dark:border-neutral-700 bg-transparent text-primary focus:ring-primary" />
-                    <label htmlFor="rollover" className="text-sm text-neutral-500 font-medium">Rollover unused budget to next period</label>
+                    <label htmlFor="rollover" className="text-sm text-muted-foreground font-medium">Rollover unused budget to next period</label>
                 </div>
 
-                <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex gap-2 justify-end pt-4 border-t border-border">
                     <Button variant="light" onClick={onClose}>Cancel</Button>
                     <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Budget'}</Button>
                 </div>
@@ -191,7 +191,7 @@ export function Budgets() {
     };
 
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
+        <div className="space-y-8">
             <PageHeader
                 title="Budgets"
                 subtitle="Track and manage your spending limits"
@@ -243,35 +243,35 @@ export function Budgets() {
                 <GlassCard className="px-5 py-4">
                     <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
                         <div>
-                            <p className="text-[11px] font-black uppercase tracking-[0.28em] text-neutral-500">
+                            <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground">
                                 Budget Overview
                             </p>
-                            <h2 className="mt-2 text-xl font-black text-neutral-900 dark:text-white">
+                            <h2 className="mt-2 text-xl font-semibold text-foreground">
                                 {fmt(budgetSummary.totalSpent)} / {fmt(budgetSummary.totalBudget)}
                             </h2>
-                            <p className="mt-1 text-sm text-neutral-500">
+                            <p className="mt-1 text-sm text-muted-foreground">
                                 You have used {budgetSummary.totalPct}% of your full budget pool this period.
                             </p>
                         </div>
 
                         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
                             <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-500">Total budget</p>
-                                <p className="mt-2 text-lg font-black text-neutral-900 dark:text-white">
+                                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Total budget</p>
+                                <p className="mt-2 text-lg font-semibold text-foreground">
                                     {fmt(budgetSummary.totalBudget)}
                                 </p>
                             </div>
                             <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-500">Spent</p>
-                                <p className="mt-2 text-lg font-black text-neutral-900 dark:text-white">
+                                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">Spent</p>
+                                <p className="mt-2 text-lg font-semibold text-foreground">
                                     {fmt(budgetSummary.totalSpent)}
                                 </p>
                             </div>
                             <div className="rounded-2xl border border-black/5 bg-neutral-100/70 px-4 py-3 dark:border-white/10 dark:bg-neutral-900/70">
-                                <p className="text-[10px] font-black uppercase tracking-[0.22em] text-neutral-500">
+                                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-muted-foreground">
                                     {budgetSummary.totalRemaining < 0 ? 'Over budget' : 'Remaining'}
                                 </p>
-                                <p className={`mt-2 text-lg font-black ${budgetSummary.totalRemaining < 0 ? 'text-danger' : 'text-neutral-900 dark:text-white'}`}>
+                                <p className={`mt-2 text-lg font-semibold ${budgetSummary.totalRemaining < 0 ? 'text-danger' : 'text-foreground'}`}>
                                     {fmt(Math.abs(budgetSummary.totalRemaining))}
                                 </p>
                             </div>
@@ -312,27 +312,27 @@ export function Budgets() {
                                                             <div className="flex min-w-0 items-center gap-2">
                                                                 <div
                                                                     {...provided.dragHandleProps}
-                                                                    className="cursor-grab rounded-full border border-black/5 bg-neutral-100/80 p-1 text-neutral-400 transition-colors hover:text-neutral-600 dark:border-white/10 dark:bg-neutral-900/80 dark:hover:text-neutral-200"
+                                                                    className="cursor-grab rounded-full border border-black/5 bg-neutral-100/80 p-1 text-muted-foreground transition-colors hover:text-neutral-600 dark:border-white/10 dark:bg-neutral-900/80 dark:hover:text-neutral-200"
                                                                 >
                                                                     <EllipsisVerticalIcon className="h-5 w-5" />
                                                                 </div>
                                                                 <div className="min-w-0">
-                                                                    <h3 className="font-black text-lg text-neutral-900 dark:text-white leading-tight tracking-tight line-clamp-2">{b.category?.name}</h3>
+                                                                    <h3 className="font-semibold text-lg text-foreground leading-tight tracking-tight line-clamp-2">{b.category?.name}</h3>
                                                                     <div className="flex items-center gap-2 mt-1">
-                                                                        <Chip size="xs" variant="flat" className="h-4 text-[9px] font-black uppercase">{b.period}</Chip>
-                                                                        {b.rollover && <Chip size="xs" color="primary" variant="solid" className="h-4 text-[9px] font-black">ROLLOVER</Chip>}
+                                                                        <Chip size="xs" variant="flat" className="h-4 text-xs font-semibold uppercase">{b.period}</Chip>
+                                                                        {b.rollover && <Chip size="xs" color="primary" variant="solid" className="h-4 text-xs font-semibold">ROLLOVER</Chip>}
                                                                     </div>
                                                                 </div>
                                                             </div>
                                                             <div className="absolute right-3 top-3 z-10 flex gap-0.5 rounded-xl bg-white/90 p-0.5 opacity-0 shadow-sm backdrop-blur transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100 dark:bg-neutral-900/90">
                                                                 <Button isIconOnly size="sm" variant="light" onClick={() => setModal(b)}>
-                                                                    <PencilIcon className="h-4 w-4 text-neutral-400" />
+                                                                    <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                                                 </Button>
                                                                 <Button isIconOnly size="sm" variant="light" color="primary" onClick={() => openBudgetExpense(b)}>
                                                                     <PlusIcon className="h-4 w-4" />
                                                                 </Button>
                                                                 <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(b.id)}>
-                                                                    <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                                                                    <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
                                                                 </Button>
                                                             </div>
                                                         </div>
@@ -357,14 +357,14 @@ export function Budgets() {
                                                                     </PieChart>
                                                                 </ResponsiveContainer>
                                                                 <div className="absolute inset-0 flex flex-col items-center justify-center">
-                                                                    <span className="text-xl font-black" style={{ color: statusColor }}>{pct}%</span>
+                                                                    <span className="text-xl font-semibold" style={{ color: statusColor }}>{pct}%</span>
                                                                 </div>
                                                             </div>
                                                             
                                                             <div className="w-full space-y-2 text-center">
                                                                 <div className="flex flex-col">
-                                                                    <span className="text-2xl font-black text-neutral-900 dark:text-white tabular-nums">{fmt(b.spent)}</span>
-                                                                    <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-widest mt-1">spent of {fmt(Number(b.amount))}</span>
+                                                                    <span className="text-2xl font-semibold text-foreground tabular-nums">{fmt(b.spent)}</span>
+                                                                    <span className="text-xs font-bold text-muted-foreground mt-1">spent of {fmt(Number(b.amount))}</span>
                                                                 </div>
                                                                 <Progress 
                                                                     value={pct} 
@@ -389,14 +389,14 @@ export function Budgets() {
                 <GlassCard className="p-0 overflow-hidden">
                     <div className="overflow-x-auto">
                         <table className="w-full text-sm text-left whitespace-nowrap">
-                            <thead className="bg-neutral-100/50 dark:bg-neutral-800/50 border-b border-neutral-200 dark:border-neutral-800">
+                            <thead className="bg-muted border-b border-border">
                                 <tr>
-                                    <th className="px-6 py-4 text-[10px] font-black text-neutral-500 uppercase tracking-widest">Category</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-neutral-500 uppercase tracking-widest">Period</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-neutral-500 uppercase tracking-widest text-right">Limit</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-neutral-500 uppercase tracking-widest text-right">Spent</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-neutral-500 uppercase tracking-widest text-right">Progress</th>
-                                    <th className="px-6 py-4 text-[10px] font-black text-neutral-500 uppercase tracking-widest text-right">Actions</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Category</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground">Period</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Limit</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Spent</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Progress</th>
+                                    <th className="px-6 py-4 text-xs font-semibold text-muted-foreground text-right">Actions</th>
                                 </tr>
                             </thead>
                             <tbody className="divide-y divide-white/10 dark:divide-neutral-800/20">
@@ -410,31 +410,31 @@ export function Budgets() {
                                         <tr key={b.id} className="hover:bg-neutral-100 dark:hover:bg-neutral-800/50 transition-colors">
                                             <td className="px-6 py-5">
                                                 <div className="flex items-center gap-2">
-                                                    <span className="font-black text-neutral-900 dark:text-white tracking-tight">{b.category?.name}</span>
-                                                    {b.rollover && <Chip size="xs" color="primary" variant="flat" className="h-4 text-[8px] font-black">ROLLOVER</Chip>}
+                                                    <span className="font-semibold text-foreground tracking-tight">{b.category?.name}</span>
+                                                    {b.rollover && <Chip size="xs" color="primary" variant="flat" className="h-4 text-[8px] font-semibold">ROLLOVER</Chip>}
                                                 </div>
                                             </td>
                                             <td className="px-6 py-5">
-                                                <Chip size="sm" variant="flat" className="font-bold text-[10px] uppercase">{b.period}</Chip>
+                                                <Chip size="sm" variant="flat" className="font-bold text-xs uppercase">{b.period}</Chip>
                                             </td>
-                                            <td className="px-6 py-5 text-right font-bold text-neutral-900 dark:text-white">{fmt(Number(b.amount))}</td>
-                                            <td className="px-6 py-5 text-right font-black tabular-nums" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{fmt(b.spent)}</td>
+                                            <td className="px-6 py-5 text-right font-bold text-foreground">{fmt(Number(b.amount))}</td>
+                                            <td className="px-6 py-5 text-right font-semibold tabular-nums" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{fmt(b.spent)}</td>
                                             <td className="px-6 py-5 text-right w-48">
                                                 <div className="flex flex-col items-end gap-1">
-                                                    <span className="text-[10px] font-black" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{pct}%</span>
+                                                    <span className="text-xs font-semibold" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{pct}%</span>
                                                     <Progress value={pct} color={statusColor} size="xs" className="w-24" />
                                                 </div>
                                             </td>
                                             <td className="px-6 py-5 text-right">
                                                 <div className="flex justify-end gap-1">
                                                     <Button isIconOnly size="sm" variant="light" onClick={() => setModal(b)}>
-                                                        <PencilIcon className="h-4 w-4 text-neutral-400" />
+                                                        <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                                     </Button>
                                                     <Button isIconOnly size="sm" variant="light" color="primary" onClick={() => openBudgetExpense(b)}>
                                                         <PlusIcon className="h-4 w-4" />
                                                     </Button>
                                                     <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(b.id)}>
-                                                        <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                                                        <TrashIcon className="h-4 w-4 text-muted-foreground hover:text-danger" />
                                                     </Button>
                                                 </div>
                                             </td>

@@ -78,17 +78,17 @@ export function TableSkeleton({ rows = 5, cols = 6 }) {
 // ── EmptyState ────────────────────────────────────────────────────
 export function EmptyState({ icon: Icon, title, description, action }) {
     return (
-        <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
+        <div className="flex flex-col items-center justify-center py-14 text-center space-y-3">
             {Icon && (
-                <div className="w-16 h-16 rounded-xl flex items-center justify-center bg-primary/10 text-primary">
-                    <Icon className="h-8 w-8" />
+                <div className="w-14 h-14 rounded-full flex items-center justify-center bg-muted text-muted-foreground">
+                    <Icon className="h-7 w-7" />
                 </div>
             )}
             <div className="space-y-1">
-                <p className="font-semibold text-lg text-foreground">{title}</p>
+                <p className="font-semibold text-base text-foreground">{title}</p>
                 {description && <p className="text-sm text-muted-foreground max-w-xs mx-auto">{description}</p>}
             </div>
-            {action && <div className="pt-4">{action}</div>}
+            {action && <div className="pt-2">{action}</div>}
         </div>
     );
 }
@@ -112,8 +112,8 @@ export function CategoryBadge({ category, parent }) {
     return (
         <div className="flex items-center gap-2">
             <div 
-                className="w-8 h-8 rounded-lg flex items-center justify-center"
-                style={{ backgroundColor: category.color + '20', color: category.color }}
+                className="w-9 h-9 shrink-0 rounded-full flex items-center justify-center"
+                style={{ backgroundColor: category.color + '1f', color: category.color }}
             >
                 <DynamicIcon name={category.icon} className="h-4 w-4" />
             </div>
@@ -174,36 +174,83 @@ export function Input({ className = '', onChange, value, ...props }) {
 }
 
 // ── AmountInput ───────────────────────────────────────────────────
-export function AmountInput({ value, onChange, className = '', ...props }) {
+// Shows grouped digits (1.234.567) while emitting the raw number string.
+// Reformatting on every keystroke would throw the caret to the end, so the
+// caret is restored by counting the digits that sat to its left. Backspace on a
+// group separator skips over it and removes the digit before, which is what
+// people expect from a banking app.
+export function AmountInput({ value, onChange, onKeyDown, className = '', ...props }) {
     const { currency } = useSettingsStore();
+    const isVND = currency === 'VND';
+    const separator = isVND ? '.' : ',';
+    const inputRef = React.useRef(null);
+    const caretDigits = React.useRef(null);
+
+    const isSignificant = (ch) => (ch >= '0' && ch <= '9') || (!isVND && ch === '.');
+    const countSignificant = (text, end) => {
+        let count = 0;
+        for (let i = 0; i < end; i += 1) if (isSignificant(text[i])) count += 1;
+        return count;
+    };
+
     const formatValue = (val) => {
         if (!val && val !== 0 && val !== '0') return '';
         if (typeof val === 'string' && val.endsWith('.')) return val;
         const num = Number(val);
         if (isNaN(num)) return val;
-        if (currency === 'VND') return new Intl.NumberFormat('vi-VN').format(Math.round(num));
-        return new Intl.NumberFormat('en-US').format(num);
+        if (isVND) return new Intl.NumberFormat('vi-VN').format(Math.round(num));
+        return new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 }).format(num);
     };
-    const handleChange = (e) => {
-        let raw = e.target.value;
-        if (currency === 'VND') raw = raw.replace(/[^\d]/g, '');
-        else {
-            raw = raw.replace(/[^\d.]/g, '');
-            const parts = raw.split('.');
-            if (parts.length > 2) raw = parts[0] + '.' + parts.slice(1).join('');
+    const sanitize = (text) => {
+        if (isVND) return text.replace(/[^\d]/g, '');
+        let raw = text.replace(/[^\d.]/g, '');
+        const parts = raw.split('.');
+        if (parts.length > 2) raw = parts[0] + '.' + parts.slice(1).join('');
+        return raw;
+    };
+
+    const handleChange = (event) => {
+        const el = event.target;
+        caretDigits.current = countSignificant(el.value, el.selectionStart ?? el.value.length);
+        onChange && onChange({ ...event, target: { ...el, value: sanitize(el.value) } });
+    };
+
+    const handleKeyDown = (event) => {
+        const el = event.target;
+        const { selectionStart: start, selectionEnd: end } = el;
+        if (start === end) {
+            if (event.key === 'Backspace' && start > 0 && el.value[start - 1] === separator) el.setSelectionRange(start - 1, start - 1);
+            else if (event.key === 'Delete' && el.value[start] === separator) el.setSelectionRange(start + 1, start + 1);
         }
-        onChange && onChange({ ...e, target: { ...e.target, value: raw } });
+        onKeyDown?.(event);
     };
+
+    React.useLayoutEffect(() => {
+        const el = inputRef.current;
+        if (!el || caretDigits.current == null) return;
+        let remaining = caretDigits.current;
+        caretDigits.current = null;
+        if (document.activeElement !== el) return;
+        let pos = 0;
+        while (pos < el.value.length && remaining > 0) {
+            if (isSignificant(el.value[pos])) remaining -= 1;
+            pos += 1;
+        }
+        el.setSelectionRange(pos, pos);
+    });
+
     return (
         <HeroInput
-            type="text" 
-            inputMode="decimal" 
-            value={formatValue(value)} 
-            onValueChange={v => handleChange({ target: { value: v } })}
-            variant="flat"
+            ref={inputRef}
+            type="text"
+            inputMode={isVND ? 'numeric' : 'decimal'}
+            autoComplete="off"
+            value={formatValue(value)}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
             className={className}
-            startContent={<span className="text-sm text-muted-foreground">{currency === 'VND' ? '₫' : '$'}</span>}
-            {...props} 
+            startContent={<span className="text-sm text-muted-foreground">{isVND ? '₫' : '$'}</span>}
+            {...props}
         />
     );
 }
@@ -248,37 +295,81 @@ export function Button({ variant = 'primary', size = 'md', className = '', child
     );
 }
 
-// ── GlassCard ───────────────────────────────────────────────────────
-// Shared page title block so every page has the same heading size, spacing
-// and action alignment.
+// ── Page + surface primitives ────────────────────────────────────
+// Layout language: grey page canvas → grey Panel trays → white Tiles inside.
 export function PageHeader({ title, subtitle, actions }) {
     return (
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
             <div className="min-w-0">
-                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">{title}</h1>
-                {subtitle && <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>}
+                <h1 className="text-2xl font-semibold tracking-tight text-foreground md:text-[32px] md:leading-tight">{title}</h1>
+                {subtitle && <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>}
             </div>
-            {actions && <div className="flex flex-wrap items-center gap-2 md:gap-3 shrink-0">{actions}</div>}
+            {actions && <div className="flex flex-wrap items-center gap-2 shrink-0">{actions}</div>}
         </div>
     );
 }
 
-// Card/section heading with the orange accent bar, used for every card title.
-export function CardTitle({ children, size = 'lg', className = '' }) {
-    const large = size === 'lg';
+export function CardTitle({ children, subtitle, className = '' }) {
     return (
-        <h2 className={`flex items-center gap-2 font-semibold tracking-tight text-foreground ${large ? 'text-xl' : 'text-lg'} ${className}`}>
-            <span className={`${large ? 'h-5' : 'h-4'} w-1 rounded-full bg-primary inline-block shrink-0`} />
-            {children}
-        </h2>
+        <div className={className}>
+            <h2 className="text-base font-semibold tracking-tight text-foreground">{children}</h2>
+            {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+        </div>
     );
 }
 
 export function GlassCard({ children, className = '' }) {
     return (
-        <div className={`rounded-xl border border-border bg-card text-card-foreground p-6 shadow-sm ${className}`}>
+        <div className={`rounded-3xl bg-card text-card-foreground p-5 sm:p-6 ${className}`}>
             {children}
         </div>
+    );
+}
+
+export function Panel({ title, subtitle, actions, children, className = '' }) {
+    return (
+        <section className={`flex flex-col rounded-[28px] bg-panel p-3 sm:p-4 ${className}`}>
+            {(title || actions) && (
+                <div className="flex items-start justify-between gap-3 px-2 pb-3 pt-1">
+                    <CardTitle subtitle={subtitle}>{title}</CardTitle>
+                    {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+                </div>
+            )}
+            {children}
+        </section>
+    );
+}
+
+export function Tile({ children, className = '', inverse = false, ...rest }) {
+    return (
+        <div
+            className={`rounded-[22px] p-4 sm:p-5 ${inverse ? 'bg-inverse text-inverse-foreground' : 'bg-card text-card-foreground'} ${className}`}
+            {...rest}
+        >
+            {children}
+        </div>
+    );
+}
+
+export function IconBadge({ icon: Icon, className = '' }) {
+    return (
+        <span className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-foreground ${className}`}>
+            <Icon className="h-[18px] w-[18px]" />
+        </span>
+    );
+}
+
+// Small change indicator: ↗ +4.5% / ↘ -20.5%. `good` decides the colour
+// (for expenses a drop is good).
+export function Delta({ value, good, className = '' }) {
+    if (typeof value !== 'number' || !Number.isFinite(value)) return null;
+    const up = value >= 0;
+    const tone = good === undefined ? 'text-muted-foreground' : good ? 'text-success' : 'text-destructive';
+    return (
+        <span className={`inline-flex items-center gap-1 text-xs font-medium tabular-nums ${tone} ${className}`}>
+            <span aria-hidden="true">{up ? '↗' : '↘'}</span>
+            {up ? '+' : ''}{value.toFixed(1)}%
+        </span>
     );
 }
 

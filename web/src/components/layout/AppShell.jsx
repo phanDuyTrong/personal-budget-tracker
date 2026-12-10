@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, NavLink } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate } from 'react-router-dom';
 
 import { useT } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -21,7 +21,7 @@ import {
     SunIcon,
     MoonIcon,
     ArrowRightOnRectangleIcon,
-    UserCircleIcon
+    PlusIcon,
 } from '@heroicons/react/24/outline';
 
 const navItems = [
@@ -36,159 +36,200 @@ const navItems = [
     { name: 'settings', path: '/settings', icon: Cog6ToothIcon },
 ];
 
+const mobileTabs = ['dashboard', 'transactions', 'wallets'];
+
+function NavItem({ item, label, onClick }) {
+    return (
+        <NavLink
+            to={item.path}
+            end={item.path === '/'}
+            onClick={onClick}
+            className={({ isActive }) =>
+                `group flex items-center gap-3 rounded-full p-1.5 pr-4 text-sm transition-colors ${
+                    isActive ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)]' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground'
+                }`
+            }
+        >
+            {({ isActive }) => (
+                <>
+                    <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors ${
+                            isActive ? 'bg-foreground text-background' : 'bg-card text-foreground'
+                        }`}
+                    >
+                        <item.icon className="h-4 w-4" />
+                    </span>
+                    {label}
+                </>
+            )}
+        </NavLink>
+    );
+}
+
+function RoundButton({ label, onClick, children, className = '' }) {
+    return (
+        <button
+            type="button"
+            onClick={onClick}
+            title={label}
+            aria-label={label}
+            className={`flex h-10 w-10 items-center justify-center rounded-full bg-card text-muted-foreground transition-colors hover:text-foreground ${className}`}
+        >
+            {children}
+        </button>
+    );
+}
+
 export function AppShell() {
     const t = useT();
+    const navigate = useNavigate();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, setTheme } = useSettingsStore();
     const { user, clearAuth } = useAuthStore();
 
-    const toggleTheme = () => {
-        setTheme(theme === 'dark' ? 'light' : 'dark');
-    };
+    const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
+    const themeLabel = theme === 'dark' ? t('common.lightMode') : t('common.darkMode');
 
     const handleLogout = async () => {
         await supabase.auth.signOut();
         clearAuth();
     };
 
+    const openNewTransaction = () => {
+        setIsMobileMenuOpen(false);
+        navigate('/transactions', { state: { openTransaction: 'new' } });
+    };
+
+    const initial = (user?.email || 'U').charAt(0).toUpperCase();
+
     return (
-        <div className="flex h-screen bg-background text-foreground overflow-hidden">
-            {/* Sidebar Desktop */}
-            <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card">
-                <div className="p-6 flex items-center gap-3">
-                    <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-xl">
-                        B
+        <div className="flex h-[100dvh] bg-background text-foreground overflow-hidden">
+            {/* Sidebar (tablet and up) */}
+            <aside className="hidden md:flex w-60 shrink-0 flex-col px-4 py-6">
+                <div className="flex items-center gap-2.5 px-2">
+                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background">
+                        <span className="h-2.5 w-2.5 rounded-full bg-primary" />
                     </div>
-                    <span className="font-bold text-xl tracking-tight">Budgetify</span>
+                    <span className="text-lg font-semibold tracking-tight">Budgetify</span>
                 </div>
-                
-                <nav className="flex-1 px-4 space-y-1 overflow-y-auto py-4">
+
+                <nav className="mt-8 flex-1 space-y-1 overflow-y-auto" aria-label="Main">
                     {navItems.map((item) => (
-                        <NavLink
-                            key={item.path}
-                            to={item.path}
-                            className={({ isActive }) => `
-                                flex items-center gap-3 px-3 py-2.5 rounded-xl transition-all duration-200 group
-                                ${isActive 
-                                    ? 'bg-primary/10 text-primary font-medium' 
-                                    : 'text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-foreground'}
-                            `}
-                        >
-                            <item.icon className={`w-5 h-5 transition-transform duration-200 group-hover:scale-110`} />
-                            {t(`nav.${item.name}`)}
-                        </NavLink>
+                        <NavItem key={item.path} item={item} label={t(`nav.${item.name}`)} />
                     ))}
                 </nav>
 
-                {/* User & Actions */}
-                <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 mt-auto">
-                    <div className="flex items-center gap-3 px-3 py-2">
-                        <div className="w-9 h-9 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                            <UserCircleIcon className="w-6 h-6 text-primary" />
-                        </div>
-                        <div className="flex-1 min-w-0">
-                            <p className="text-sm font-semibold truncate">{user?.email || 'User'}</p>
-                                                    </div>
+                <div className="mt-4 space-y-3">
+                    <div className="flex items-center gap-2.5 rounded-full bg-card p-1.5 pr-3">
+                        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">{initial}</span>
+                        <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || 'User'}</p>
                     </div>
-                    <div className="flex gap-2 mt-2 px-1">
-                        <button 
-                            onClick={toggleTheme}
-                            className="flex-1 flex justify-center items-center gap-2 p-2 rounded-lg text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-foreground transition-colors"
-                            title={theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
-                            aria-label={theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}
-                        >
-                            {theme === 'dark' ? <SunIcon className="w-5 h-5" /> : <MoonIcon className="w-5 h-5" />}
-                        </button>
-                        <button 
-                            onClick={handleLogout}
-                            className="flex-1 flex justify-center items-center gap-2 p-2 rounded-lg text-muted-foreground hover:bg-red-500/10 hover:text-red-500 transition-colors"
-                            title={t('common.logout')}
-                            aria-label={t('common.logout')}
-                        >
-                            <ArrowRightOnRectangleIcon className="w-5 h-5" />
-                        </button>
+                    <div className="flex gap-2">
+                        <RoundButton label={themeLabel} onClick={toggleTheme}>
+                            {theme === 'dark' ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
+                        </RoundButton>
+                        <RoundButton label={t('common.logout')} onClick={handleLogout} className="hover:!text-destructive">
+                            <ArrowRightOnRectangleIcon className="h-5 w-5" />
+                        </RoundButton>
                     </div>
                 </div>
             </aside>
 
-            {/* Mobile Header */}
-            <div className="md:hidden fixed top-0 left-0 right-0 h-16 border-b border-neutral-200 dark:border-neutral-800 bg-white/80 dark:bg-neutral-950/80 backdrop-blur-md z-50 flex items-center justify-between px-4">
+            {/* Mobile header */}
+            <header className="md:hidden fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between bg-background/85 px-4 backdrop-blur-md">
                 <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold">B</div>
-                    <span className="font-bold">Budgetify</span>
+                    <div className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground">
+                        <span className="h-2 w-2 rounded-full bg-primary" />
+                    </div>
+                    <span className="font-semibold tracking-tight">Budgetify</span>
                 </div>
-                <button 
-                    onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
-                    aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
-                    aria-expanded={isMobileMenuOpen}
-                    aria-controls="mobile-nav"
-                    className="p-2 hover:bg-neutral-100 dark:hover:bg-neutral-800 rounded-lg"
-                >
-                    {isMobileMenuOpen ? <XMarkIcon className="w-6 h-6" /> : <Bars3Icon className="w-6 h-6" />}
-                </button>
-            </div>
+                <RoundButton label={themeLabel} onClick={toggleTheme} className="h-9 w-9">
+                    {theme === 'dark' ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
+                </RoundButton>
+            </header>
 
-            {/* Mobile Nav Overlay */}
+            {/* Mobile "more" menu */}
             {isMobileMenuOpen && (
-                <div id="mobile-nav" className="md:hidden fixed inset-0 z-40 bg-neutral-50 dark:bg-neutral-950 pt-16 flex flex-col animate-in slide-in-from-top duration-300">
-                    <div className="flex-1 overflow-y-auto flex flex-col">
-                        <nav className="p-4 space-y-1 flex-1">
-                            {navItems.map((item) => (
-                                <NavLink
-                                    key={item.path}
-                                    to={item.path}
-                                    onClick={() => setIsMobileMenuOpen(false)}
-                                    className={({ isActive }) => `
-                                        flex items-center gap-4 px-4 py-4 rounded-2xl transition-all
-                                        ${isActive 
-                                            ? 'bg-primary/10 text-primary font-bold' 
-                                            : 'text-muted-foreground hover:bg-neutral-100 dark:hover:bg-neutral-800'}
-                                    `}
-                                >
-                                    <item.icon className="w-6 h-6" />
-                                    <span className="text-lg">{t(`nav.${item.name}`)}</span>
-                                </NavLink>
-                            ))}
-                        </nav>
-                        
-                        <div className="p-4 border-t border-neutral-200 dark:border-neutral-800 bg-white dark:bg-neutral-950 mt-auto pb-8">
-                            <div className="flex items-center gap-3 px-4 py-2">
-                                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center shrink-0">
-                                    <UserCircleIcon className="w-7 h-7 text-primary" />
-                                </div>
-                                <div className="flex-1 min-w-0">
-                                    <p className="font-semibold truncate">{user?.email || 'User'}</p>
-                                </div>
-                            </div>
-                            <div className="flex gap-4 mt-4 px-2 pb-4">
-                                <button 
-                                    onClick={toggleTheme}
-                                    className="flex-1 flex justify-center items-center gap-2 p-3 rounded-xl bg-neutral-100 dark:bg-neutral-800 text-foreground"
-                                >
-                                    {theme === 'dark' ? <SunIcon className="w-6 h-6" /> : <MoonIcon className="w-6 h-6" />}
-                                    <span className="font-medium">{theme === 'dark' ? t('common.lightMode') : t('common.darkMode')}</span>
-                                </button>
-                                <button 
-                                    onClick={handleLogout}
-                                    className="flex-1 flex justify-center items-center gap-2 p-3 rounded-xl bg-red-500/10 text-red-500"
-                                >
-                                    <ArrowRightOnRectangleIcon className="w-6 h-6" />
-                                    <span className="font-medium">{t('common.logout')}</span>
-                                </button>
-                            </div>
+                <div id="mobile-nav" className="md:hidden fixed inset-0 z-40 flex flex-col bg-background pt-14 pb-[calc(5rem+env(safe-area-inset-bottom))]">
+                    <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="All pages">
+                        {navItems.map((item) => (
+                            <NavItem key={item.path} item={item} label={t(`nav.${item.name}`)} onClick={() => setIsMobileMenuOpen(false)} />
+                        ))}
+                    </nav>
+                    <div className="flex items-center gap-3 px-4 pb-4">
+                        <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full bg-card p-1.5 pr-3">
+                            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">{initial}</span>
+                            <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || 'User'}</p>
                         </div>
+                        <button
+                            type="button"
+                            onClick={handleLogout}
+                            className="flex h-11 items-center gap-2 rounded-full bg-destructive/10 px-4 text-sm font-medium text-destructive"
+                        >
+                            <ArrowRightOnRectangleIcon className="h-5 w-5" />
+                            {t('common.logout')}
+                        </button>
                     </div>
                 </div>
             )}
 
-            {/* Main Content */}
+            {/* Mobile tab bar */}
+            <nav
+                className="md:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+                aria-label="Quick navigation"
+            >
+                <div className="grid h-16 grid-cols-5 items-center">
+                    {mobileTabs.slice(0, 2).map((name) => {
+                        const item = navItems.find((n) => n.name === name);
+                        return <TabLink key={name} item={item} label={t(`nav.${name}`)} onClick={() => setIsMobileMenuOpen(false)} />;
+                    })}
+                    <div className="flex justify-center">
+                        <button
+                            type="button"
+                            onClick={openNewTransaction}
+                            aria-label={t('transactions.addTransaction') || 'Add transaction'}
+                            className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 active:scale-95"
+                        >
+                            <PlusIcon className="h-6 w-6" />
+                        </button>
+                    </div>
+                    <TabLink item={navItems.find((n) => n.name === 'wallets')} label={t('nav.wallets')} onClick={() => setIsMobileMenuOpen(false)} />
+                    <button
+                        type="button"
+                        onClick={() => setIsMobileMenuOpen((open) => !open)}
+                        aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+                        aria-expanded={isMobileMenuOpen}
+                        aria-controls="mobile-nav"
+                        className={`flex flex-col items-center gap-1 text-[11px] ${isMobileMenuOpen ? 'text-foreground' : 'text-muted-foreground'}`}
+                    >
+                        {isMobileMenuOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
+                        Menu
+                    </button>
+                </div>
+            </nav>
+
+            {/* Main content */}
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
-                <div className="flex-1 overflow-y-auto pt-16 md:pt-0">
-                    <div className="max-w-[1400px] mx-auto p-4 md:p-8">
+                <div className="flex-1 overflow-y-auto pt-14 md:pt-0">
+                    <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
                         <Outlet />
                     </div>
                 </div>
             </main>
         </div>
+    );
+}
+
+function TabLink({ item, label, onClick }) {
+    return (
+        <NavLink
+            to={item.path}
+            end={item.path === '/'}
+            onClick={onClick}
+            className={({ isActive }) => `flex flex-col items-center gap-1 text-[11px] ${isActive ? 'text-foreground font-medium' : 'text-muted-foreground'}`}
+        >
+            <item.icon className="h-6 w-6" />
+            {label}
+        </NavLink>
     );
 }

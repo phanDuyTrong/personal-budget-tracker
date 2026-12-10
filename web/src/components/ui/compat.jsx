@@ -6,7 +6,7 @@ import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as SelectPrimitive from '@radix-ui/react-select';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
-import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
 
 // ── helpers ───────────────────────────────────────────────────────
@@ -41,6 +41,8 @@ const SOLID = {
     warning: 'bg-warning text-white hover:bg-warning/90',
     secondary: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
     default: 'bg-secondary text-secondary-foreground hover:bg-secondary/80',
+    // white pill that sits on the grey page canvas (header actions)
+    surface: 'bg-card text-foreground hover:bg-card/70',
 };
 const SOFT = {
     primary: 'bg-primary/10 text-primary hover:bg-primary/15',
@@ -66,7 +68,7 @@ const OUTLINE = {
     secondary: 'border border-border text-foreground hover:bg-accent',
     default: 'border border-border text-foreground hover:bg-accent',
 };
-const BUTTON_SIZE = { sm: 'h-8 px-3 text-xs gap-1.5', md: 'h-10 px-4 text-sm gap-2', lg: 'h-12 px-6 text-base gap-2' };
+const BUTTON_SIZE = { sm: 'h-8 px-3.5 text-xs gap-1.5', md: 'h-10 px-5 text-sm gap-2', lg: 'h-12 px-6 text-base gap-2' };
 const ICON_SIZE = { sm: 'h-8 w-8', md: 'h-10 w-10', lg: 'h-12 w-12' };
 
 export const Button = React.forwardRef(function Button(
@@ -85,7 +87,7 @@ export const Button = React.forwardRef(function Button(
             disabled={busy || isDisabled || disabled}
             onClick={(event) => { onClick?.(event); onPress?.(event); }}
             className={cn(
-                'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-lg font-semibold transition-colors',
+                'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 'disabled:pointer-events-none disabled:opacity-50',
                 palette[color] || palette.default,
@@ -102,7 +104,7 @@ export const Button = React.forwardRef(function Button(
 });
 
 // ── Input / Textarea ──────────────────────────────────────────────
-const FIELD_BOX = 'flex w-full items-center gap-2 rounded-lg border border-input bg-card px-3 text-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30';
+const FIELD_BOX = 'flex w-full items-center gap-2 rounded-xl border border-input bg-field px-3.5 text-sm transition-colors focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25';
 const LABEL = 'text-sm font-medium text-foreground';
 
 let fieldCounter = 0;
@@ -117,7 +119,7 @@ export const Input = React.forwardRef(function Input(
     ref,
 ) {
     const inputId = useFieldId(id);
-    const height = size === 'sm' ? 'h-8' : size === 'lg' ? 'h-12' : 'h-10';
+    const height = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-12' : 'h-11';
     return (
         <div className={cn('flex w-full flex-col gap-1.5', className, classNames?.base)}>
             {label && <label htmlFor={inputId} className={LABEL}>{label}{(isRequired || required) && <span className="text-destructive"> *</span>}</label>}
@@ -147,7 +149,7 @@ export const Input = React.forwardRef(function Input(
 });
 
 export const Textarea = React.forwardRef(function Textarea(
-    { label, value, onValueChange, onChange, className, variant: _variant, minRows, rows, id, ...rest },
+    { label, value, onValueChange, onChange, className, inputClassName, variant: _variant, minRows, rows, id, ...rest },
     ref,
 ) {
     const inputId = useFieldId(id);
@@ -160,26 +162,163 @@ export const Textarea = React.forwardRef(function Textarea(
                 rows={rows || minRows || 3}
                 value={value ?? ''}
                 onChange={(event) => { onChange?.(event); onValueChange?.(event.target.value); }}
-                className="w-full rounded-lg border border-input bg-card px-3 py-2 text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30"
+                className={cn('w-full rounded-xl border border-input bg-field px-3.5 py-2.5 text-sm outline-none placeholder:text-muted-foreground focus:border-ring focus:ring-2 focus:ring-ring/30', inputClassName)}
                 {...rest}
             />
         </div>
     );
 });
 
+// ── Mobile detection ──────────────────────────────────────────────
+// Phones get bottom sheets instead of anchored popovers: a popover under a
+// field is half hidden by the on-screen keyboard and its rows are too small
+// to tap reliably.
+const MOBILE_QUERY = '(max-width: 639px)';
+export function useIsMobile() {
+    const read = () => typeof window !== 'undefined' && !!window.matchMedia?.(MOBILE_QUERY).matches;
+    const [isMobile, setIsMobile] = React.useState(read);
+    React.useEffect(() => {
+        const mq = window.matchMedia?.(MOBILE_QUERY);
+        if (!mq) return undefined;
+        const onChange = () => setIsMobile(mq.matches);
+        mq.addEventListener?.('change', onChange);
+        return () => mq.removeEventListener?.('change', onChange);
+    }, []);
+    return isMobile;
+}
+
+// Bottom sheet list picker shared by Select and Autocomplete on phones.
+function PickerSheet({ open, onOpenChange, title, items, selectedKey, disabledKeys, onChoose, searchable, filter }) {
+    const [query, setQuery] = React.useState('');
+    const shown = query ? items.filter((item) => filter(item.textValue, query)) : items;
+    const close = (next) => { if (!next) setQuery(''); onOpenChange(next); };
+    return (
+        <DialogPrimitive.Root open={open} onOpenChange={close}>
+            <DialogPrimitive.Portal>
+                <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-black/40" />
+                <DialogPrimitive.Content
+                    aria-describedby={undefined}
+                    onOpenAutoFocus={(event) => event.preventDefault()}
+                    className="sheet-in fixed inset-x-0 bottom-0 z-[300] flex max-h-[80dvh] flex-col rounded-t-3xl bg-popover pb-[max(env(safe-area-inset-bottom),0.75rem)] text-popover-foreground shadow-2xl outline-none"
+                >
+                    <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-muted-foreground/25" aria-hidden="true" />
+                    <DialogPrimitive.Title className="px-5 pb-2 pt-3 text-base font-semibold">{title}</DialogPrimitive.Title>
+                    {searchable && (
+                        <div className="px-4 pb-2">
+                            <div className={cn(FIELD_BOX, 'h-11 border-transparent bg-muted')}>
+                                <MagnifyingGlassIcon className="h-4 w-4 shrink-0 text-muted-foreground" />
+                                <input
+                                    type="search"
+                                    value={query}
+                                    onChange={(event) => setQuery(event.target.value)}
+                                    placeholder="Search…"
+                                    aria-label="Search options"
+                                    className="h-full w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
+                                />
+                            </div>
+                        </div>
+                    )}
+                    <ul role="listbox" aria-label={title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2">
+                        {shown.length === 0 ? (
+                            <li className="px-3 py-4 text-sm text-muted-foreground">No results</li>
+                        ) : shown.map((item) => {
+                            const isSelected = item.key === selectedKey;
+                            return (
+                                <li key={item.key} role="option" aria-selected={isSelected}>
+                                    <button
+                                        type="button"
+                                        disabled={disabledKeys?.has(item.key)}
+                                        onClick={() => { setQuery(''); onChoose(item); }}
+                                        className={cn(
+                                            'flex min-h-12 w-full items-center justify-between gap-3 rounded-xl px-3 text-left text-[15px] transition-colors active:bg-accent disabled:opacity-40',
+                                            isSelected && 'bg-primary/10 font-medium text-primary',
+                                        )}
+                                    >
+                                        <span className="min-w-0 truncate">{item.label}</span>
+                                        {isSelected && <CheckIcon className="h-5 w-5 shrink-0" />}
+                                    </button>
+                                </li>
+                            );
+                        })}
+                    </ul>
+                </DialogPrimitive.Content>
+            </DialogPrimitive.Portal>
+        </DialogPrimitive.Root>
+    );
+}
+
+// Field-looking button that opens the PickerSheet.
+function SheetTrigger({ id, height, label, placeholder, isDisabled, ariaLabel, onOpen, onClear, className }) {
+    return (
+        <div className={cn(FIELD_BOX, height, isDisabled && 'opacity-50', className)}>
+            <button
+                type="button"
+                id={id}
+                aria-haspopup="dialog"
+                aria-label={ariaLabel}
+                disabled={isDisabled}
+                onClick={onOpen}
+                className="flex h-full min-w-0 flex-1 items-center text-left outline-none"
+            >
+                <span className={cn('truncate', !label && 'text-muted-foreground')}>{label || placeholder}</span>
+            </button>
+            {onClear && label && !isDisabled ? (
+                <button type="button" aria-label="Clear selection" onClick={onClear} className="-mr-1 p-1 text-muted-foreground">
+                    <XMarkIcon className="h-4 w-4" />
+                </button>
+            ) : null}
+            <ChevronDownIcon className="h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
+        </div>
+    );
+}
+
 // ── Select ────────────────────────────────────────────────────────
 export function SelectItem() { return null; }
 
 export function Select({
     label, description, placeholder, selectedKeys, onSelectionChange, disabledKeys, children, className,
-    size = 'md', isRequired, isDisabled, 'aria-label': ariaLabel, variant: _variant, classNames: _classNames, ...rest
+    size = 'md', isRequired, isDisabled, 'aria-label': ariaLabel, variant: _variant, classNames: _classNames, triggerClassName,
+    startContent: _startContent, ...rest
 }) {
     const items = collectItems(children);
     const disabled = new Set(toKeyArray(disabledKeys));
     const current = toKeyArray(selectedKeys)[0];
     const value = current && items.some((item) => item.key === current) ? current : undefined;
-    const height = size === 'sm' ? 'h-8' : size === 'lg' ? 'h-12' : 'h-10';
+    const height = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-12' : 'h-11';
     const triggerId = useFieldId(rest.id);
+    const isMobile = useIsMobile();
+    const [sheetOpen, setSheetOpen] = React.useState(false);
+    if (isMobile) {
+        const selected = items.find((item) => item.key === value);
+        const title = (typeof label === 'string' && label) || ariaLabel || placeholder || 'Select';
+        return (
+            <div className={cn('flex w-full flex-col gap-1.5', className)}>
+                {label && <label htmlFor={triggerId} className={LABEL}>{label}{isRequired && <span className="text-destructive"> *</span>}</label>}
+                <SheetTrigger
+                    id={triggerId}
+                    className={triggerClassName}
+                    height={height}
+                    label={selected ? selected.label : ''}
+                    placeholder={placeholder}
+                    isDisabled={isDisabled}
+                    ariaLabel={ariaLabel || (typeof label === 'string' ? label : undefined)}
+                    onOpen={() => setSheetOpen(true)}
+                />
+                <PickerSheet
+                    open={sheetOpen}
+                    onOpenChange={setSheetOpen}
+                    title={title}
+                    items={items}
+                    selectedKey={value}
+                    disabledKeys={disabled}
+                    searchable={items.length > 8}
+                    filter={defaultContains}
+                    onChoose={(item) => { onSelectionChange?.(new Set([item.key])); setSheetOpen(false); }}
+                />
+                {description && <p className="text-xs text-muted-foreground">{description}</p>}
+            </div>
+        );
+    }
     return (
         <div className={cn('flex w-full flex-col gap-1.5', className)}>
             {label && <label htmlFor={triggerId} className={LABEL}>{label}{isRequired && <span className="text-destructive"> *</span>}</label>}
@@ -187,7 +326,7 @@ export function Select({
                 <SelectPrimitive.Trigger
                     id={triggerId}
                     aria-label={ariaLabel || (typeof label === 'string' ? label : undefined)}
-                    className={cn(FIELD_BOX, height, 'justify-between text-left data-[placeholder]:text-muted-foreground')}
+                    className={cn(FIELD_BOX, height, 'justify-between text-left data-[placeholder]:text-muted-foreground', triggerClassName)}
                 >
                     <span className="min-w-0 truncate"><SelectPrimitive.Value placeholder={placeholder} /></span>
                     <SelectPrimitive.Icon><ChevronDownIcon className="h-4 w-4 opacity-60" /></SelectPrimitive.Icon>
@@ -196,7 +335,7 @@ export function Select({
                     <SelectPrimitive.Content
                         position="popper"
                         sideOffset={4}
-                        className="z-[200] max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-lg"
+                        className="z-[200] max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl"
                     >
                         <SelectPrimitive.Viewport className="p-1">
                             {items.map((item) => (
@@ -205,7 +344,7 @@ export function Select({
                                     value={item.key}
                                     textValue={item.textValue}
                                     disabled={disabled.has(item.key)}
-                                    className="relative flex cursor-default select-none items-center rounded-md py-2 pl-8 pr-2 text-sm outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
+                                    className="relative flex cursor-default select-none items-center rounded-lg py-2 pl-8 pr-2 text-sm outline-none data-[disabled]:opacity-50 data-[highlighted]:bg-accent"
                                 >
                                     <span className="absolute left-2 flex h-4 w-4 items-center justify-center">
                                         <SelectPrimitive.ItemIndicator><CheckIcon className="h-4 w-4" /></SelectPrimitive.ItemIndicator>
@@ -242,7 +381,8 @@ export function Autocomplete({
     const inputId = useFieldId();
 
     const filtered = query ? items.filter((item) => defaultFilter(item.textValue, query)) : items;
-    const height = size === 'sm' ? 'h-8' : size === 'lg' ? 'h-12' : 'h-10';
+    const height = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-12' : 'h-11';
+    const isMobile = useIsMobile();
 
     const choose = (item) => {
         onSelectionChange?.(item ? item.key : null);
@@ -256,6 +396,35 @@ export function Autocomplete({
         else if (event.key === 'Enter' && open) { event.preventDefault(); if (filtered[active]) choose(filtered[active]); }
         else if (event.key === 'Escape' && open) { event.preventDefault(); event.stopPropagation(); setOpen(false); setQuery(null); }
     };
+
+    if (isMobile) {
+        const title = (typeof label === 'string' && label) || ariaLabel || placeholder || 'Select';
+        return (
+            <div className={cn('flex w-full flex-col gap-1.5', className)}>
+                {label && <label htmlFor={inputId} className={LABEL}>{label}{isRequired && <span className="text-destructive"> *</span>}</label>}
+                <SheetTrigger
+                    id={inputId}
+                    height={height}
+                    label={selected ? selected.textValue : ''}
+                    placeholder={placeholder}
+                    isDisabled={isDisabled}
+                    ariaLabel={ariaLabel || (typeof label === 'string' ? label : placeholder)}
+                    onOpen={() => setOpen(true)}
+                    onClear={() => choose(null)}
+                />
+                <PickerSheet
+                    open={open}
+                    onOpenChange={setOpen}
+                    title={title}
+                    items={items}
+                    selectedKey={selected?.key}
+                    searchable={items.length > 6}
+                    filter={defaultFilter}
+                    onChoose={choose}
+                />
+            </div>
+        );
+    }
 
     return (
         <div className={cn('flex w-full flex-col gap-1.5', className)}>
@@ -277,6 +446,7 @@ export function Autocomplete({
                             value={query ?? selected?.textValue ?? ''}
                             onChange={(event) => { setQuery(event.target.value); setActive(0); setOpen(true); }}
                             onClick={() => setOpen(true)}
+                            onFocus={(event) => event.target.select()}
                             onBlur={() => setQuery(null)}
                             onKeyDown={onKeyDown}
                             className="h-full w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
@@ -295,7 +465,7 @@ export function Autocomplete({
                         sideOffset={4}
                         onOpenAutoFocus={(event) => event.preventDefault()}
                         onInteractOutside={(event) => { if (anchorRef.current?.contains(event.target)) event.preventDefault(); }}
-                        className="z-[200] w-[var(--radix-popover-trigger-width)] rounded-lg border border-border bg-popover p-1 text-popover-foreground shadow-lg"
+                        className="z-[200] w-[var(--radix-popover-trigger-width)] rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
                     >
                         <ul
                             id={listId}
@@ -316,7 +486,7 @@ export function Autocomplete({
                                     ref={index === active ? (node) => node?.scrollIntoView?.({ block: 'nearest' }) : undefined}
                                     onClick={() => choose(item)}
                                     className={cn(
-                                        'flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-2 text-sm',
+                                        'flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-sm',
                                         index === active && 'bg-accent',
                                     )}
                                 >
@@ -369,7 +539,7 @@ export function Chip({ color = 'default', variant = 'flat', size = 'md', startCo
 }
 
 // ── Progress ──────────────────────────────────────────────────────
-const PROGRESS_COLOR = { primary: 'bg-primary', success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', default: 'bg-muted-foreground' };
+const PROGRESS_COLOR = { primary: 'bg-primary', 'primary-2': 'bg-primary-2', success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', default: 'bg-muted-foreground' };
 export function Progress({ value = 0, maxValue = 100, color = 'primary', size = 'md', className, 'aria-label': ariaLabel }) {
     const pct = Math.max(0, Math.min(100, (Number(value) / Number(maxValue || 100)) * 100));
     return (
@@ -392,7 +562,7 @@ export function Tab() { return null; }
 export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', className, 'aria-label': ariaLabel }) {
     const items = collectItems(children);
     return (
-        <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex items-center gap-1 rounded-lg bg-muted p-1', className)}>
+        <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex items-center gap-1 rounded-full bg-muted p-1', className)}>
             {items.map((item) => {
                 const isSelected = String(selectedKey) === item.key;
                 return (
@@ -404,9 +574,9 @@ export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', cl
                         title={typeof item.props.title === 'string' ? undefined : item.key}
                         onClick={() => onSelectionChange?.(item.key)}
                         className={cn(
-                            'inline-flex items-center justify-center gap-2 rounded-md px-3 font-medium transition-colors',
+                            'inline-flex items-center justify-center gap-2 rounded-full px-3.5 font-medium transition-colors',
                             size === 'sm' ? 'h-7 text-xs' : size === 'lg' ? 'h-10 text-base' : 'h-8 text-sm',
-                            isSelected ? 'bg-card text-primary shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                            isSelected ? 'bg-raised text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
                             item.props.className,
                         )}
                     >
@@ -432,32 +602,35 @@ export function Skeleton({ className, children }) {
 }
 
 export function Card({ className, children, ...rest }) {
-    return <div className={cn('rounded-xl border border-border bg-card text-card-foreground shadow-sm', className)} {...rest}>{children}</div>;
+    return <div className={cn('rounded-3xl bg-card text-card-foreground', className)} {...rest}>{children}</div>;
 }
 
 // ── Modal ─────────────────────────────────────────────────────────
-const MODAL_SIZE = { xs: 'max-w-xs', sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-2xl', xl: 'max-w-3xl', '2xl': 'max-w-4xl', '3xl': 'max-w-5xl', '4xl': 'max-w-6xl', '5xl': 'max-w-6xl', full: 'max-w-[calc(100vw-2rem)]' };
+const MODAL_SIZE = { xs: 'sm:max-w-xs', sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-3xl', '2xl': 'sm:max-w-4xl', '3xl': 'sm:max-w-5xl', '4xl': 'sm:max-w-6xl', '5xl': 'sm:max-w-6xl', full: 'sm:max-w-[calc(100vw-2rem)]' };
 
 export function Modal({ isOpen, onOpenChange, onClose, size = 'md', isDismissable = true, children }) {
     const close = () => { onOpenChange?.(false); onClose?.(); };
     return (
         <DialogPrimitive.Root open={!!isOpen} onOpenChange={(open) => { if (!open) close(); }}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm" />
+                <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm dark:bg-black/70" />
                 <DialogPrimitive.Content
                     aria-describedby={undefined}
                     onOpenAutoFocus={(event) => { event.preventDefault(); event.target?.focus?.({ preventScroll: true }); }}
                     onInteractOutside={(event) => { if (!isDismissable) event.preventDefault(); }}
                     onEscapeKeyDown={(event) => { if (!isDismissable) event.preventDefault(); }}
                     className={cn(
-                        'fixed left-1/2 top-1/2 z-[100] flex max-h-[90vh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col',
-                        'rounded-xl border border-border bg-popover text-popover-foreground shadow-xl outline-none',
+                        // phones: full-width sheet from the bottom; tablets and up: centred dialog
+                        'sheet-in fixed inset-x-0 bottom-0 z-[100] flex max-h-[94dvh] w-full flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)]',
+                        'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:pb-0 sm:[animation:none]',
+                        'bg-popover text-popover-foreground shadow-2xl outline-none dark:border dark:border-white/10',
                         MODAL_SIZE[size] || MODAL_SIZE.md,
                     )}
                 >
+                    <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-muted-foreground/25 sm:hidden" aria-hidden="true" />
                     {typeof children === 'function' ? children(close) : children}
                     {isDismissable && (
-                        <DialogPrimitive.Close className="absolute right-4 top-4 rounded-md p-1 text-muted-foreground hover:bg-accent hover:text-foreground" aria-label="Close">
+                        <DialogPrimitive.Close className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground sm:right-5 sm:top-5" aria-label="Close">
                             <XMarkIcon className="h-5 w-5" />
                         </DialogPrimitive.Close>
                     )}
@@ -471,13 +644,13 @@ export function ModalContent({ children }) {
     return <>{children}</>;
 }
 export function ModalHeader({ className, children }) {
-    return <DialogPrimitive.Title className={cn('px-6 pt-6 pb-2 pr-12 text-xl font-semibold tracking-tight', className)}>{children}</DialogPrimitive.Title>;
+    return <DialogPrimitive.Title className={cn('px-5 pt-3 pb-2 pr-14 text-lg font-semibold tracking-tight sm:px-6 sm:pt-6 sm:text-xl', className)}>{children}</DialogPrimitive.Title>;
 }
 export function ModalBody({ className, children }) {
-    return <div className={cn('flex-1 overflow-y-auto px-6 py-4', className)}>{children}</div>;
+    return <div className={cn('flex-1 overflow-y-auto overscroll-contain px-5 py-4 sm:px-6', className)}>{children}</div>;
 }
 export function ModalFooter({ className, children }) {
-    return <div className={cn('flex items-center justify-end gap-2 px-6 pb-6 pt-2', className)}>{children}</div>;
+    return <div className={cn('flex items-center justify-end gap-2 px-5 pb-5 pt-2 sm:px-6 sm:pb-6', className)}>{children}</div>;
 }
 
 // ── Table (static children or items + render function) ────────────
