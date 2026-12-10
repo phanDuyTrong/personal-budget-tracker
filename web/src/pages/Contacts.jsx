@@ -99,7 +99,7 @@ export function Contacts() {
             />
 
             {isLoading ? (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                <div className="stagger grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
                     {Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-[22px]" />)}
                 </div>
             ) : contacts.length === 0 ? (

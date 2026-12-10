@@ -2,6 +2,7 @@
 // Pages were written against HeroUI's props (onPress, isLoading, selectedKeys,
 // onSelectionChange…). These components keep those prop names so pages only
 // change their import path, while rendering shadcn-style markup from tokens.
+import { useSlidingIndicator } from '@/lib/motion';
 import React from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import * as SelectPrimitive from '@radix-ui/react-select';
@@ -87,7 +88,9 @@ export const Button = React.forwardRef(function Button(
             disabled={busy || isDisabled || disabled}
             onClick={(event) => { onClick?.(event); onPress?.(event); }}
             className={cn(
-                'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-medium transition-colors',
+                'inline-flex shrink-0 items-center justify-center whitespace-nowrap rounded-full font-medium',
+                // press feedback: a quick small squeeze; colours ease over 150ms
+                'transition-[color,background-color,border-color,box-shadow,transform] duration-150 ease-[var(--ease-out)] active:scale-[0.97]',
                 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background',
                 'disabled:pointer-events-none disabled:opacity-50',
                 palette[color] || palette.default,
@@ -195,7 +198,7 @@ function PickerSheet({ open, onOpenChange, title, items, selectedKey, disabledKe
     return (
         <DialogPrimitive.Root open={open} onOpenChange={close}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className="fixed inset-0 z-[300] bg-black/40" />
+                <DialogPrimitive.Overlay className="overlay-motion fixed inset-0 z-[300] bg-black/40" />
                 <DialogPrimitive.Content
                     aria-describedby={undefined}
                     onOpenAutoFocus={(event) => event.preventDefault()}
@@ -335,7 +338,7 @@ export function Select({
                     <SelectPrimitive.Content
                         position="popper"
                         sideOffset={4}
-                        className="z-[200] max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl"
+                        className="pop-motion z-[200] max-h-[min(24rem,var(--radix-select-content-available-height))] min-w-[var(--radix-select-trigger-width)] overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-xl"
                     >
                         <SelectPrimitive.Viewport className="p-1">
                             {items.map((item) => (
@@ -465,7 +468,7 @@ export function Autocomplete({
                         sideOffset={4}
                         onOpenAutoFocus={(event) => event.preventDefault()}
                         onInteractOutside={(event) => { if (anchorRef.current?.contains(event.target)) event.preventDefault(); }}
-                        className="z-[200] w-[var(--radix-popover-trigger-width)] rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
+                        className="pop-motion z-[200] w-[var(--radix-popover-trigger-width)] rounded-2xl border border-border bg-popover p-1.5 text-popover-foreground shadow-xl"
                     >
                         <ul
                             id={listId}
@@ -552,7 +555,7 @@ export function Progress({ value = 0, maxValue = 100, color = 'primary', size = 
             className={cn('w-full rounded-full bg-foreground/[0.07] p-px', size === 'sm' ? 'h-2' : size === 'lg' ? 'h-3.5' : 'h-2.5', className)}
         >
             <div
-                className={cn('bar-fill h-full rounded-full transition-[width] duration-500', pct > 0 && 'min-w-1.5')}
+                className={cn('bar-fill bar-grow h-full rounded-full transition-[width] duration-500 ease-[var(--ease-out)]', pct > 0 && 'min-w-1.5')}
                 style={{ width: `${pct}%`, '--bar': TONE_VAR[color] || TONE_VAR.primary }}
             />
         </div>
@@ -564,8 +567,12 @@ export function Tab() { return null; }
 
 export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', className, 'aria-label': ariaLabel }) {
     const items = collectItems(children);
+    const listRef = React.useRef(null);
+    // the selected pill springs over to the new tab instead of jumping
+    const pillRef = useSlidingIndicator(listRef, '[aria-selected="true"]', [String(selectedKey), items.length, size]);
     return (
-        <div role="tablist" aria-label={ariaLabel} className={cn('inline-flex items-center gap-1 rounded-full bg-muted p-1', className)}>
+        <div ref={listRef} role="tablist" aria-label={ariaLabel} className={cn('relative inline-flex items-center gap-1 rounded-full bg-muted p-1', className)}>
+            <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-raised opacity-0 shadow-sm" />
             {items.map((item) => {
                 const isSelected = String(selectedKey) === item.key;
                 return (
@@ -578,9 +585,9 @@ export function Tabs({ selectedKey, onSelectionChange, children, size = 'md', cl
                         title={typeof item.props.title === 'string' ? undefined : (item.props['aria-label'] || item.key)}
                         onClick={() => onSelectionChange?.(item.key)}
                         className={cn(
-                            'inline-flex items-center justify-center gap-2 rounded-full px-3.5 font-medium transition-colors',
+                            'relative z-[1] inline-flex items-center justify-center gap-2 rounded-full px-3.5 font-medium transition-colors',
                             size === 'sm' ? 'h-7 text-xs' : size === 'lg' ? 'h-10 text-base' : 'h-8 text-sm',
-                            isSelected ? 'bg-raised text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground',
+                            isSelected ? 'text-foreground' : 'text-muted-foreground hover:text-foreground',
                             item.props.className,
                         )}
                     >
@@ -617,7 +624,7 @@ export function Modal({ isOpen, onOpenChange, onClose, size = 'md', isDismissabl
     return (
         <DialogPrimitive.Root open={!!isOpen} onOpenChange={(open) => { if (!open) close(); }}>
             <DialogPrimitive.Portal>
-                <DialogPrimitive.Overlay className="fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm dark:bg-black/70" />
+                <DialogPrimitive.Overlay className="overlay-motion fixed inset-0 z-[100] bg-black/50 backdrop-blur-sm dark:bg-black/70" />
                 <DialogPrimitive.Content
                     aria-describedby={undefined}
                     onOpenAutoFocus={(event) => { event.preventDefault(); event.target?.focus?.({ preventScroll: true }); }}
@@ -625,8 +632,8 @@ export function Modal({ isOpen, onOpenChange, onClose, size = 'md', isDismissabl
                     onEscapeKeyDown={(event) => { if (!isDismissable) event.preventDefault(); }}
                     className={cn(
                         // phones: full-width sheet from the bottom; tablets and up: centred dialog
-                        'sheet-in fixed inset-x-0 bottom-0 z-[100] flex max-h-[94dvh] w-full flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)]',
-                        'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:pb-0 sm:[animation:none]',
+                        'sheet-in dialog-motion fixed inset-x-0 bottom-0 z-[100] flex max-h-[94dvh] w-full flex-col rounded-t-3xl pb-[env(safe-area-inset-bottom)]',
+                        'sm:inset-x-auto sm:bottom-auto sm:left-1/2 sm:top-1/2 sm:max-h-[90vh] sm:w-[calc(100vw-2rem)] sm:-translate-x-1/2 sm:-translate-y-1/2 sm:rounded-3xl sm:pb-0',
                         'bg-popover text-popover-foreground shadow-2xl outline-none dark:border dark:border-white/10',
                         MODAL_SIZE[size] || MODAL_SIZE.md,
                     )}
@@ -720,7 +727,7 @@ export const PopoverTrigger = (props) => <PopoverPrimitive.Trigger asChild {...p
 export function PopoverContent({ className, children, align = 'start', sideOffset = 4 }) {
     return (
         <PopoverPrimitive.Portal>
-            <PopoverPrimitive.Content align={align} sideOffset={sideOffset} className={cn('z-[200] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg outline-none', className)}>
+            <PopoverPrimitive.Content align={align} sideOffset={sideOffset} className={cn('pop-motion z-[200] rounded-lg border border-border bg-popover text-popover-foreground shadow-lg outline-none', className)}>
                 {children}
             </PopoverPrimitive.Content>
         </PopoverPrimitive.Portal>

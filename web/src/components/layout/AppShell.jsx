@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import React, { useRef, useState } from 'react';
+import { useSlidingIndicator } from '@/lib/motion';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 
 import { useT } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -51,8 +52,8 @@ function NavItem({ item, label, onClick, collapsed = false }) {
             title={collapsed ? label : undefined}
             aria-label={collapsed ? label : undefined}
             className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-full p-1.5 text-sm transition-colors ${collapsed ? 'justify-center' : 'pr-4'} ${
-                    isActive ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)]' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground'
+                `group relative z-[1] flex items-center gap-3 rounded-full p-1.5 text-sm transition-colors ${collapsed ? 'justify-center' : 'pr-4'} ${
+                    isActive ? 'font-medium text-foreground' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground'
                 }`
             }
         >
@@ -89,8 +90,11 @@ function RoundButton({ label, onClick, children, className = '' }) {
 export function AppShell() {
     const t = useT();
     const navigate = useNavigate();
+    const location = useLocation();
+    const navRef = useRef(null);
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, setTheme, sidebarCollapsed: collapsed, setSidebarCollapsed } = useSettingsStore();
+    const navPillRef = useSlidingIndicator(navRef, 'a[aria-current="page"]', [location.pathname, collapsed]);
     const { user, clearAuth } = useAuthStore();
 
     const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
@@ -129,7 +133,9 @@ export function AppShell() {
                     </button>
                 </div>
 
-                <nav className={`flex-1 space-y-1 overflow-y-auto ${collapsed ? 'mt-5' : 'mt-8'}`} aria-label="Main">
+                <nav ref={navRef} className={`relative flex-1 space-y-1 overflow-y-auto ${collapsed ? 'mt-5' : 'mt-8'}`} aria-label="Main">
+                    {/* the active page's card springs between links on navigation */}
+                    <span ref={navPillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-card opacity-0 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" />
                     {navItems.map((item) => (
                         <NavItem key={item.path} item={item} label={t(`nav.${item.name}`)} collapsed={collapsed} />
                     ))}
@@ -228,7 +234,10 @@ export function AppShell() {
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
                 <div className="flex-1 overflow-y-auto pt-14 md:pt-0">
                     <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
-                        <Outlet />
+                        {/* keyed by path so each page eases in on navigation */}
+                        <div key={location.pathname} className="page-in">
+                            <Outlet />
+                        </div>
                     </div>
                 </div>
             </main>

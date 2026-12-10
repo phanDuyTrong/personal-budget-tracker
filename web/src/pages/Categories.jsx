@@ -284,7 +284,7 @@ export function Categories() {
                 </Panel>
             ) : (
                 <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
-                    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+                    <div className="stagger grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
                         {filtered.map(cat => (
                             <Tile key={cat.id} className="space-y-4">
                                 <div className="group flex items-center gap-3">

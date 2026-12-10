@@ -41,6 +41,7 @@ import { useSettingsStore } from "@/stores/settingsStore";
 import { viFilter } from "@/lib/filters";
 import { toISODate } from "@/lib/date";
 import { parseMoneyInput } from "@/lib/money";
+import { useSlidingIndicator } from "@/lib/motion";
 import { useT } from "@/hooks/useTranslation";
 import {
   Modal,
@@ -352,7 +353,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
 
   const isSaving = create.isPending || update.isPending;
   const hasExtraDetails =
-    !!form.contactId || !!form.tripId || !!form.linkedTransactionId;
+    !!form.linkedTransactionId;
   const budgetTone =
     activeBudgetPercent > 90 ? "danger" : activeBudgetPercent > 75 ? "warning" : "success";
 
@@ -488,6 +489,36 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           </Field>
         )}
 
+        <Field label="For who (contact)">
+          <Autocomplete
+            placeholder="Choose contact"
+            defaultFilter={viFilter}
+            selectedKey={form.contactId || null}
+            onSelectionChange={(key) => handleFormChange("contactId", key || "")}
+          >
+            <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
+              Khác
+            </AutocompleteItem>
+            {contacts.map((c) => (
+              <AutocompleteItem key={c.id} textValue={c.name}>
+                {c.name}
+              </AutocompleteItem>
+            ))}
+          </Autocomplete>
+          {form.contactId && form.contactId !== OTHER_VALUE && (
+            <label htmlFor="isDebt" className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-field px-3.5 text-sm">
+              <input
+                type="checkbox"
+                id="isDebt"
+                checked={form.isDebt}
+                onChange={(e) => handleFormChange("isDebt", e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Record as debt
+            </label>
+          )}
+        </Field>
+
         <Field label="Note">
           <Textarea
             placeholder="What was it for?"
@@ -498,44 +529,16 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           />
         </Field>
 
+        {canLinkRepayment && (
         <details className="group rounded-2xl bg-muted" open={hasExtraDetails || undefined}>
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
             More details
             <span className="text-xs font-normal text-muted-foreground">
-              Contact, debt{canLinkRepayment ? ", repayment" : ""}
+              Repayment
               <span className="ml-1 inline-block transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
             </span>
           </summary>
           <div className="space-y-4 px-4 pb-4">
-            <Field label="For who (contact)">
-              <Autocomplete
-                placeholder="Choose contact"
-                defaultFilter={viFilter}
-                selectedKey={form.contactId || null}
-                onSelectionChange={(key) => handleFormChange("contactId", key || "")}
-              >
-                <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
-                  Khác
-                </AutocompleteItem>
-                {contacts.map((c) => (
-                  <AutocompleteItem key={c.id} textValue={c.name}>
-                    {c.name}
-                  </AutocompleteItem>
-                ))}
-              </Autocomplete>
-              {form.contactId && form.contactId !== OTHER_VALUE && (
-                <label htmlFor="isDebt" className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-field px-3.5 text-sm">
-                  <input
-                    type="checkbox"
-                    id="isDebt"
-                    checked={form.isDebt}
-                    onChange={(e) => handleFormChange("isDebt", e.target.checked)}
-                    className="h-4 w-4 accent-[var(--primary)]"
-                  />
-                  Record as debt
-                </label>
-              )}
-            </Field>
             {canLinkRepayment && (
               <Field label="Repayment for (optional)">
                 <Autocomplete
@@ -559,6 +562,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
             )}
           </div>
         </details>
+        )}
 
         {linkedGoals.length > 0 && (
           <div className="rounded-2xl bg-success/10 p-3.5">
@@ -612,14 +616,18 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
 }
 
 const TYPE_OPTIONS = [
-  { key: "expense", label: "Expense", active: "bg-raised text-destructive shadow-sm dark:text-red-400" },
-  { key: "income", label: "Income", active: "bg-raised text-success shadow-sm dark:text-green-400" },
-  { key: "transfer", label: "Transfer", active: "bg-raised text-foreground shadow-sm" },
+  { key: "expense", label: "Expense", active: "text-destructive dark:text-red-400" },
+  { key: "income", label: "Income", active: "text-success dark:text-green-400" },
+  { key: "transfer", label: "Transfer", active: "text-foreground" },
 ];
 
 function TypeSwitch({ value, onChange }) {
+  const groupRef = React.useRef(null);
+  // the white pill springs to the chosen type
+  const pillRef = useSlidingIndicator(groupRef, '[aria-checked="true"]', [value]);
   return (
-    <div role="radiogroup" aria-label="Transaction type" className="grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+    <div ref={groupRef} role="radiogroup" aria-label="Transaction type" className="relative grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+      <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-raised opacity-0 shadow-sm" />
       {TYPE_OPTIONS.map((option) => {
         const checked = value === option.key;
         return (
@@ -629,7 +637,7 @@ function TypeSwitch({ value, onChange }) {
             role="radio"
             aria-checked={checked}
             onClick={() => onChange(option.key)}
-            className={`h-10 rounded-full text-sm font-medium transition-colors ${checked ? option.active : "text-muted-foreground hover:text-foreground"}`}
+            className={`relative z-[1] h-10 rounded-full text-sm font-medium transition-colors ${checked ? option.active : "text-muted-foreground hover:text-foreground"}`}
           >
             {option.label}
           </button>

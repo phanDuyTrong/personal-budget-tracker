@@ -1,6 +1,6 @@
 import React from 'react';
 import { useDebts } from '@/features/contacts/hooks';
-import { EmptyState, PageHeader, Panel, Tile } from '@/components/ui';
+import { EmptyState, CountUp, PageHeader, Panel, Tile } from '@/components/ui';
 import { UsersIcon, ExclamationCircleIcon, ArrowUpRightIcon, ArrowDownLeftIcon } from '@heroicons/react/24/outline';
 import { useFormatAmount, useT } from '@/hooks/useTranslation';
 import { Skeleton } from "@/components/ui/compat";
@@ -47,12 +47,12 @@ export function Debts() {
         <div className="space-y-6">
             <PageHeader title={t('debts.title')} subtitle={t('debts.subtitle')} />
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Tile inverse className="col-span-2 flex flex-col gap-6">
                     <span className="text-sm font-medium">Net position</span>
                     <div>
                         <p className="text-xs text-inverse-foreground/60">{net >= 0 ? 'Others owe you more than you owe' : 'You owe more than others owe you'}</p>
-                        <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight">{net > 0 ? '+' : ''}{fmt(net)}</p>
+                        <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight">{net > 0 ? '+' : ''}<CountUp value={net} format={fmt} /></p>
                     </div>
                 </Tile>
                 <div className="rounded-[22px] bg-panel p-4 sm:p-5">
