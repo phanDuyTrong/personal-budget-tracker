@@ -181,7 +181,7 @@ function BudgetHealthModal({
                                 description="Pick a different month or year to inspect budget usage."
                             />
                         ) : (
-                            <div className="max-h-[60vh] space-y-2 overflow-auto pr-1">
+                            <div className="max-h-[60vh] space-y-2 overflow-auto p-1">
                                 {sortedBudgets.map((budget) => {
                                     const isSelected = budget.id === selectedBudgetId;
                                     return (
@@ -189,10 +189,11 @@ function BudgetHealthModal({
                                             key={budget.id}
                                             type="button"
                                             onClick={() => setSelectedBudgetId(budget.id)}
-                                            className={`w-full rounded-2xl p-3 text-left ring-1 transition ${
+                                            aria-pressed={isSelected}
+                                            className={`w-full rounded-2xl p-3 text-left ring-inset transition ${
                                                 isSelected
-                                                    ? 'bg-card ring-primary/60 shadow-sm'
-                                                    : 'bg-muted ring-transparent hover:ring-border'
+                                                    ? 'bg-card ring-2 ring-primary shadow-sm'
+                                                    : 'bg-muted ring-1 ring-transparent hover:ring-border'
                                             }`}
                                         >
                                             <div className="flex items-center gap-3">
