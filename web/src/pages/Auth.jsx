@@ -3,9 +3,9 @@ import { Link, useNavigate, Navigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase';
 import { useAuthStore } from '@/stores/authStore';
 import { EyeIcon, EyeSlashIcon, ShieldCheckIcon } from '@heroicons/react/24/outline';
-import { Button } from "@heroui/button";
-import { Input } from "@heroui/input";
-import { Card } from "@heroui/card";
+import { Button } from "@/components/ui/compat";
+import { Input } from "@/components/ui/compat";
+import { Card } from "@/components/ui/compat";
 import { useT } from '@/hooks/useTranslation';
 
 function AuthLayout({ title, subtitle, children }) {

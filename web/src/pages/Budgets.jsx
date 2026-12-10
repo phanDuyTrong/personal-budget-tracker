@@ -1,4 +1,4 @@
-import { Progress } from "@heroui/progress";
+import { Progress } from "@/components/ui/compat";
 import React, { useEffect, useState, useMemo } from 'react';
 import { format, startOfMonth, getMonth, getYear } from 'date-fns';
 import { 
@@ -11,13 +11,13 @@ import {
     EllipsisVerticalIcon 
 } from '@heroicons/react/24/outline';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
-import { Button } from "@heroui/button";
-import { Input as HeroInput } from "@heroui/input";
-import { Select as HeroSelect, SelectItem } from "@heroui/select";
-import { Skeleton } from "@heroui/skeleton";
-import { Tooltip } from "@heroui/tooltip";
-import { Tabs, Tab } from "@heroui/tabs";
-import { Chip } from "@heroui/chip";
+import { Button } from "@/components/ui/compat";
+import { Input as HeroInput } from "@/components/ui/compat";
+import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
+import { Skeleton } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
+import { Tabs, Tab } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
 import { useBudgets, useBudgetMutations } from '@/features/budgets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -418,10 +418,10 @@ export function Budgets() {
                                                 <Chip size="sm" variant="flat" className="font-bold text-[10px] uppercase">{b.period}</Chip>
                                             </td>
                                             <td className="px-6 py-5 text-right font-bold text-neutral-900 dark:text-white">{fmt(Number(b.amount))}</td>
-                                            <td className="px-6 py-5 text-right font-black tabular-nums" style={{ color: `var(--heroui-${statusColor})` }}>{fmt(b.spent)}</td>
+                                            <td className="px-6 py-5 text-right font-black tabular-nums" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{fmt(b.spent)}</td>
                                             <td className="px-6 py-5 text-right w-48">
                                                 <div className="flex flex-col items-end gap-1">
-                                                    <span className="text-[10px] font-black" style={{ color: `var(--heroui-${statusColor})` }}>{pct}%</span>
+                                                    <span className="text-[10px] font-black" style={{ color: statusColor === 'danger' ? 'var(--destructive)' : `var(--${statusColor})` }}>{pct}%</span>
                                                     <Progress value={pct} color={statusColor} size="xs" className="w-24" />
                                                 </div>
                                             </td>

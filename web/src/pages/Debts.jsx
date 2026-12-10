@@ -3,10 +3,10 @@ import { useDebts } from '@/features/contacts/hooks';
 import { EmptyState, AmountDisplay, GlassCard, PageHeader } from '@/components/ui';
 import { UsersIcon, ExclamationCircleIcon, ArrowUpRightIcon, ArrowDownLeftIcon } from '@heroicons/react/24/outline';
 import { useFormatAmount, useT } from '@/hooks/useTranslation';
-import { Skeleton } from "@heroui/skeleton";
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/table";
-import { Chip } from "@heroui/chip";
-import { Card } from "@heroui/card";
+import { Skeleton } from "@/components/ui/compat";
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Card } from "@/components/ui/compat";
 
 export function Debts() {
     const { data: debts = [], isLoading, error } = useDebts();

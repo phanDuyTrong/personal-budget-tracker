@@ -10,12 +10,12 @@ import {
     BanknotesIcon, 
     CurrencyDollarIcon 
 } from '@heroicons/react/24/outline';
-import { Button } from "@heroui/button";
-import { Input as HeroInput } from "@heroui/input";
-import { Select as HeroSelect, SelectItem } from "@heroui/select";
-import { Skeleton } from "@heroui/skeleton";
-import { Tooltip } from "@heroui/tooltip";
-import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/modal";
+import { Button } from "@/components/ui/compat";
+import { Input as HeroInput } from "@/components/ui/compat";
+import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
+import { Skeleton } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
+import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/compat";
 import { useCalculatedWallets, useWalletMutations } from '@/features/wallets/hooks';
 import { 
     Modal, 

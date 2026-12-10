@@ -6,7 +6,6 @@ import { ErrorBoundary } from '@/components/ui';
 import { ToastProvider } from '@/components/ui/Toast';
 import { supabase } from '@/lib/supabase';
 import { devMockSession, devMockUser, isDevMockAuthEnabled, useAuthStore } from '@/stores/authStore';
-import { HeroUIProvider } from "@heroui/system";
 import { invalidateFinanceQueries, resetFinanceQueries } from '@/lib/queryInvalidation';
 
 
@@ -146,7 +145,6 @@ function ProtectedRoute({ children }) {
 export default function App() {
     return (
         <QueryClientProvider client={queryClient}>
-            <HeroUIProvider>
                 <ToastProvider>
                     <ThemeInitializer />
                     <BrowserRouter>
@@ -182,7 +180,6 @@ export default function App() {
                         </ErrorBoundary>
                     </BrowserRouter>
                 </ToastProvider>
-            </HeroUIProvider>
         </QueryClientProvider>
     );
 }

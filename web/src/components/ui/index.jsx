@@ -1,4 +1,4 @@
-// ── UI Bridge: wraps HeroUI v3 compound components with familiar APIs ──
+// ── UI bridge: app-level primitives built on the compat layer + design tokens ──
 import React from 'react';
 export { DatePicker } from './DatePicker';
 export { ErrorBoundary } from './ErrorBoundary';
@@ -8,11 +8,18 @@ export { ToastProvider } from './Toast';
 
 import { useFormatAmount, useT } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Button as HeroButton } from "@heroui/button";
-import { Input as HeroInput, Textarea as HeroTextarea } from "@heroui/input";
-import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/modal";
-import { Skeleton as HeroSkeleton } from "@heroui/skeleton";
-import { Chip } from "@heroui/chip";
+import {
+    Button as HeroButton,
+    Input as HeroInput,
+    Textarea as HeroTextarea,
+    Modal as HeroModal,
+    ModalContent,
+    ModalHeader,
+    ModalBody,
+    ModalFooter,
+    Skeleton as HeroSkeleton,
+    Chip,
+} from "@/components/ui/compat";
 
 // ── ConfirmModal ───────────────────────────────────────────────────
 // onConfirm may return a promise: the confirm button shows a spinner and both
@@ -32,18 +39,17 @@ export function ConfirmModal({ open, title, description, confirmLabel, onConfirm
     const handleCancel = () => { if (!busy) onCancel?.(); };
     return (
         <HeroModal isOpen={open} onOpenChange={handleCancel} backdrop="blur" size="sm" isDismissable={!busy}>
-            <ModalContent className="glass-modal backdrop-blur-2xl rounded-[2rem]">
-                <ModalHeader className="font-black text-2xl px-8 pt-8">{title}</ModalHeader>
-                <ModalBody className="px-8 py-4">
-                    <p className="text-sm font-medium text-neutral-500 leading-relaxed">{description}</p>
+            <ModalContent>
+                <ModalHeader>{title}</ModalHeader>
+                <ModalBody>
+                    <p className="text-sm text-muted-foreground leading-relaxed">{description}</p>
                 </ModalBody>
-                <ModalFooter className="px-8 pb-8 pt-2">
-                    <HeroButton variant="light" onPress={handleCancel} isDisabled={busy} className="font-bold">{t('common.cancel')}</HeroButton>
+                <ModalFooter>
+                    <HeroButton variant="light" onPress={handleCancel} isDisabled={busy}>{t('common.cancel')}</HeroButton>
                     <HeroButton
                         color={destructive ? "danger" : "primary"}
                         onPress={handleConfirm}
                         isLoading={busy}
-                        className="font-black px-8"
                     >
                         {confirmLabel || t('common.delete')}
                     </HeroButton>
@@ -55,7 +61,7 @@ export function ConfirmModal({ open, title, description, confirmLabel, onConfirm
 
 // ── Skeleton ──────────────────────────────────────────────────────
 export function Skeleton({ className = "" }) {
-    return <HeroSkeleton className={`rounded-xl ${className}`} />;
+    return <HeroSkeleton className={`rounded-lg ${className}`} />;
 }
 export function TableSkeleton({ rows = 5, cols = 6 }) {
     return (
@@ -74,13 +80,13 @@ export function EmptyState({ icon: Icon, title, description, action }) {
     return (
         <div className="flex flex-col items-center justify-center py-24 text-center space-y-4">
             {Icon && (
-                <div className="w-20 h-20 rounded-[2rem] flex items-center justify-center bg-primary/10 text-primary/70">
-                    <Icon className="h-10 w-10" />
+                <div className="w-16 h-16 rounded-xl flex items-center justify-center bg-primary/10 text-primary">
+                    <Icon className="h-8 w-8" />
                 </div>
             )}
             <div className="space-y-1">
-                <p className="font-black text-xl tracking-tight text-neutral-900 dark:text-white">{title}</p>
-                {description && <p className="text-sm font-medium text-neutral-500 max-w-xs mx-auto">{description}</p>}
+                <p className="font-semibold text-lg text-foreground">{title}</p>
+                {description && <p className="text-sm text-muted-foreground max-w-xs mx-auto">{description}</p>}
             </div>
             {action && <div className="pt-4">{action}</div>}
         </div>
@@ -94,7 +100,7 @@ export function AmountDisplay({ amount, type, className = '' }) {
     const colorMap = { income: 'text-success', expense: 'text-danger' };
     const color = colorMap[type] || '';
     return (
-        <span className={`font-black tabular-nums tracking-tight ${color} ${className}`}>
+        <span className={`font-semibold tabular-nums ${color} ${className}`}>
             {type === 'expense' ? '-' : type === 'income' ? '+' : ''}{formatted}
         </span>
     );
@@ -102,7 +108,7 @@ export function AmountDisplay({ amount, type, className = '' }) {
 
 // ── CategoryBadge ─────────────────────────────────────────────────
 export function CategoryBadge({ category, parent }) {
-    if (!category) return <span className="text-xs font-semibold text-neutral-500">Uncategorized</span>;
+    if (!category) return <span className="text-xs font-medium text-muted-foreground">Uncategorized</span>;
     return (
         <div className="flex items-center gap-2">
             <div 
@@ -112,8 +118,8 @@ export function CategoryBadge({ category, parent }) {
                 <DynamicIcon name={category.icon} className="h-4 w-4" />
             </div>
             <div className="flex flex-col">
-                {parent && <span className="text-[10px] font-bold text-neutral-500 leading-none mb-1">{parent.name}</span>}
-                <span className="text-xs font-black text-neutral-900 dark:text-white tracking-tight leading-none">
+                {parent && <span className="text-xs text-muted-foreground leading-none mb-1">{parent.name}</span>}
+                <span className="text-sm font-medium text-foreground leading-none">
                     {category.name}
                 </span>
             </div>
@@ -131,11 +137,11 @@ export function Modal({ open, onClose, title, children, size = 'md' }) {
             size={size}
             scrollBehavior="inside"
         >
-            <ModalContent className="glass-modal backdrop-blur-2xl rounded-[2rem] max-h-[90vh]">
+            <ModalContent>
                 {title && (
-                    <ModalHeader className="font-black text-2xl px-8 pt-8 tracking-tight">{title}</ModalHeader>
+                    <ModalHeader>{title}</ModalHeader>
                 )}
-                <ModalBody className="px-8 py-4">
+                <ModalBody>
                     {children}
                 </ModalBody>
             </ModalContent>
@@ -146,8 +152,8 @@ export function Modal({ open, onClose, title, children, size = 'md' }) {
 // ── Field ─────────────────────────────────────────────────────────
 export function Field({ label, error, children }) {
     return (
-        <div className="space-y-2">
-            {label && <label className="text-xs font-black text-neutral-500 uppercase tracking-widest px-1">{label}</label>}
+        <div className="space-y-1.5">
+            {label && <label className="text-sm font-medium text-foreground">{label}</label>}
             {children}
             {error && <p role="alert" className="text-xs font-medium text-danger px-1">{error}</p>}
         </div>
@@ -196,7 +202,7 @@ export function AmountInput({ value, onChange, className = '', ...props }) {
             onValueChange={v => handleChange({ target: { value: v } })}
             variant="flat"
             className={className}
-            startContent={<span className="text-xs font-black text-neutral-400">{currency === 'VND' ? '₫' : '$'}</span>}
+            startContent={<span className="text-sm text-muted-foreground">{currency === 'VND' ? '₫' : '$'}</span>}
             {...props} 
         />
     );
@@ -234,7 +240,7 @@ export function Button({ variant = 'primary', size = 'md', className = '', child
             size={size}
             isLoading={loading}
             onPress={onClick}
-            className={`font-black tracking-tight ${className}`}
+            className={className}
             {...props}
         >
             {children}
@@ -249,8 +255,8 @@ export function PageHeader({ title, subtitle, actions }) {
     return (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
             <div className="min-w-0">
-                <h1 className="text-3xl md:text-4xl font-black tracking-tight text-neutral-900 dark:text-white">{title}</h1>
-                {subtitle && <p className="text-neutral-500 mt-1">{subtitle}</p>}
+                <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-foreground">{title}</h1>
+                {subtitle && <p className="text-sm text-muted-foreground mt-1">{subtitle}</p>}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2 md:gap-3 shrink-0">{actions}</div>}
         </div>
@@ -261,8 +267,8 @@ export function PageHeader({ title, subtitle, actions }) {
 export function CardTitle({ children, size = 'lg', className = '' }) {
     const large = size === 'lg';
     return (
-        <h2 className={`flex items-center gap-3 font-black tracking-tight text-neutral-900 dark:text-white ${large ? 'text-2xl' : 'text-xl'} ${className}`}>
-            <span className={`${large ? 'h-6' : 'h-5'} w-2 rounded-full bg-primary inline-block shrink-0`} />
+        <h2 className={`flex items-center gap-2 font-semibold tracking-tight text-foreground ${large ? 'text-xl' : 'text-lg'} ${className}`}>
+            <span className={`${large ? 'h-5' : 'h-4'} w-1 rounded-full bg-primary inline-block shrink-0`} />
             {children}
         </h2>
     );
@@ -270,7 +276,7 @@ export function CardTitle({ children, size = 'lg', className = '' }) {
 
 export function GlassCard({ children, className = '' }) {
     return (
-        <div className={`glass-card backdrop-blur-xl rounded-3xl p-6 shadow-sm transition-all ${className}`}>
+        <div className={`rounded-xl border border-border bg-card text-card-foreground p-6 shadow-sm ${className}`}>
             {children}
         </div>
     );
@@ -289,7 +295,7 @@ export function Badge({ children, variant = 'primary', className = '' }) {
             size="sm" 
             color={colorMap[variant] || "default"} 
             variant="flat" 
-            className={`font-black uppercase text-[10px] h-5 ${className}`}
+            className={`text-xs h-5 ${className}`}
         >
             {children}
         </Chip>

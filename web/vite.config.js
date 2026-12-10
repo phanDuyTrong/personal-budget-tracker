@@ -25,7 +25,6 @@ export default defineConfig({
 
           if (!id.includes('node_modules')) return undefined;
           if (id.includes('recharts')) return 'charts';
-          if (id.includes('framer-motion')) return 'motion-vendor';
           if (id.includes('@heroicons')) return 'icons-vendor';
           if (id.includes('@supabase') || id.includes('@tanstack/react-query')) return 'data-vendor';
           if (id.includes('react-day-picker') || id.includes('@internationalized/date') || id.includes('date-fns')) {

@@ -1,4 +1,4 @@
-import { Progress } from "@heroui/progress";
+import { Progress } from "@/components/ui/compat";
 import React, { useEffect, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { format } from 'date-fns';
@@ -13,13 +13,13 @@ import {
     ArrowPathIcon,
     ArchiveBoxIcon as ArchiveIcon
 } from '@heroicons/react/24/outline';
-import { Button } from "@heroui/button";
-import { Input as HeroInput } from "@heroui/input";
-import { Select as HeroSelect, SelectItem } from "@heroui/select";
-import { Skeleton } from "@heroui/skeleton";
-import { Tooltip } from "@heroui/tooltip";
-import { Chip } from "@heroui/chip";
-import { Card } from "@heroui/card";
+import { Button } from "@/components/ui/compat";
+import { Input as HeroInput } from "@/components/ui/compat";
+import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
+import { Skeleton } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Card } from "@/components/ui/compat";
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useGoals, useGoalMutations } from '@/features/goals/hooks';
 import { useWallets } from '@/features/wallets/hooks';

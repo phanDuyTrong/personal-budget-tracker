@@ -1,6 +1,4 @@
 @import "tailwindcss";
-@plugin "./hero.ts";
-@source "../node_modules/@heroui/theme/dist/**/*.{js,ts,jsx,tsx}";
 
 @custom-variant dark (.dark &);
 
@@ -97,7 +95,7 @@
 body {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
-  @apply bg-neutral-50 text-neutral-900 dark:bg-neutral-950 dark:text-neutral-50 antialiased;
+  @apply bg-background text-foreground antialiased;
 }
 
 /* ── Glassmorphic card helper ──────────────────────────────────────
@@ -105,12 +103,12 @@ body {
    instead of bg-white/60 dark:bg-neutral-900/60 for reliable dark mode
    ─────────────────────────────────────────────────────────────────── */
 .glass-card {
-  @apply bg-white/65 border border-white/45 dark:bg-neutral-900/65 dark:border-neutral-800/65;
+  @apply bg-card border border-border;
 }
 
 /* ── Modal / Toast glass ─────────────────────────────────────────── */
 .glass-modal {
-  @apply bg-white/92 border border-white/25 dark:bg-neutral-900/92 dark:border-neutral-800/45;
+  @apply bg-popover border border-border;
 }
 
 /* ── Recharts Tooltip theme-aware colors ────────────────────────── */

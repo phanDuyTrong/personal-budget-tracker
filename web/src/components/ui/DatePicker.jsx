@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { Popover, PopoverTrigger, PopoverContent } from '@heroui/popover';
+import { Popover, PopoverTrigger, PopoverContent } from "@/components/ui/compat";
 import { ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 
 const MONTHS = ['Th.1','Th.2','Th.3','Th.4','Th.5','Th.6','Th.7','Th.8','Th.9','Th.10','Th.11','Th.12'];
@@ -101,22 +101,22 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
 
     return (
         <div className={`space-y-1.5 ${className}`}>
-            {label && <label className="text-xs font-black text-neutral-500 uppercase tracking-widest px-1">{label}</label>}
+            {label && <label className="text-sm font-medium text-foreground">{label}</label>}
             <Popover isOpen={open} onOpenChange={setOpen} placement="bottom-start" offset={4}>
                 <PopoverTrigger>
                     <button
                         type="button"
                         onClick={handleOpen}
-                        className="w-full flex items-center justify-between gap-2 px-3 h-10 rounded-xl bg-neutral-100 dark:bg-neutral-800/80 hover:bg-neutral-200 dark:hover:bg-neutral-700 transition-colors text-left"
+                        className="w-full flex items-center justify-between gap-2 px-3 h-10 rounded-lg border border-input bg-card hover:bg-accent transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
                     >
-                        <span className={`text-sm font-medium ${displayValue ? 'text-neutral-900 dark:text-white' : 'text-neutral-400'}`}>
+                        <span className={`text-sm font-medium ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>
                             {displayValue || 'Chọn ngày...'}
                         </span>
-                        <CalendarDaysIcon className="h-4 w-4 text-neutral-400 shrink-0" />
+                        <CalendarDaysIcon className="h-4 w-4 text-muted-foreground shrink-0" />
                     </button>
                 </PopoverTrigger>
 
-                <PopoverContent className="p-0 rounded-2xl shadow-2xl glass-modal backdrop-blur-2xl overflow-hidden">
+                <PopoverContent className="p-0 overflow-hidden">
                     {/* Width is forced on the INNER div, not PopoverContent (which ignores our styles in portal) */}
 
                     {/* ── Day View ── */}

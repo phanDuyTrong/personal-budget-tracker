@@ -1,4 +1,4 @@
-import { useDisclosure } from "@heroui/use-disclosure";
+import { useDisclosure } from "@/components/ui/compat";
 import React, { useState, useMemo } from 'react';
 import { useTripsWithCost, useTripTransactions, useTripMutations } from '@/features/trips/hooks';
 import { useFormatAmount } from '@/hooks/useTranslation';
@@ -29,15 +29,15 @@ import {
     ResponsiveContainer,
 } from 'recharts';
 
-import { Button } from "@heroui/button";
-import { Input } from "@heroui/input";
-import { Select, SelectItem } from "@heroui/select";
-import { Autocomplete, AutocompleteItem } from "@heroui/autocomplete";
-import { Skeleton } from "@heroui/skeleton";
-import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@heroui/modal";
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/table";
-import { Chip } from "@heroui/chip";
-import { Tooltip } from "@heroui/tooltip";
+import { Button } from "@/components/ui/compat";
+import { Input } from "@/components/ui/compat";
+import { Select, SelectItem } from "@/components/ui/compat";
+import { Autocomplete, AutocompleteItem } from "@/components/ui/compat";
+import { Skeleton } from "@/components/ui/compat";
+import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/compat";
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
 
 import { 
     AmountDisplay, 

@@ -6,7 +6,7 @@ import { CardTitle, Skeleton } from '@/components/ui';
 import {
     ResponsiveContainer, ComposedChart, Line, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip,
 } from 'recharts';
-import { Tabs, Tab } from "@heroui/tabs";
+import { Tabs, Tab } from "@/components/ui/compat";
 
 // Design tokens from index.css; --chart-1 follows the user's accent color.
 const COLORS = {

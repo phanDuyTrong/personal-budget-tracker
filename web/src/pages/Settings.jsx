@@ -12,13 +12,13 @@ import {
   PaperAirplaneIcon,
   SparklesIcon,
 } from "@heroicons/react/24/outline";
-import { Button } from "@heroui/button";
-import { Input as HeroInput } from "@heroui/input";
-import { Select as HeroSelect, SelectItem } from "@heroui/select";
-import { Tabs, Tab } from "@heroui/tabs";
-import { Chip } from "@heroui/chip";
-import { Card } from "@heroui/card";
-import { Tooltip } from "@heroui/tooltip";
+import { Button } from "@/components/ui/compat";
+import { Input as HeroInput } from "@/components/ui/compat";
+import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
+import { Tabs, Tab } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Card } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
 import { useSettingsStore, ACCENT_COLORS } from "@/stores/settingsStore";
 import { useT } from "@/hooks/useTranslation";
 import { useWallets } from "@/features/wallets/hooks";

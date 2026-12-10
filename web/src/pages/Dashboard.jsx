@@ -1,5 +1,4 @@
 import React, { useState, useMemo } from 'react';
-import { motion as Motion } from 'framer-motion';
 import { useDashboardKPIs, useBudgetHealth, useTopCategories } from '@/features/dashboard/hooks';
 import { summarizeOverallBudget } from '@/features/dashboard/money';
 import { useCalculatedWallets } from '@/features/wallets/hooks';
@@ -8,12 +7,12 @@ import { useTransactions } from '@/features/transactions/hooks';
 import { TRANSACTION_SORT_MODES, sortTransactionsForDisplay } from '@/features/transactions/sort';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { AmountDisplay, CardTitle, CategoryBadge, EmptyState, GlassCard, Modal, PageHeader, TableSkeleton } from '@/components/ui';
-import { Progress as HeroProgress } from '@heroui/progress';
-import { Skeleton } from '@heroui/skeleton';
-import { Select, SelectItem } from '@heroui/select';
-import { Button } from '@heroui/button';
-import { Chip } from '@heroui/chip';
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from '@heroui/table';
+import { Progress as HeroProgress } from "@/components/ui/compat";
+import { Skeleton } from "@/components/ui/compat";
+import { Select, SelectItem } from "@/components/ui/compat";
+import { Button } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@/components/ui/compat";
 import {
     WalletIcon,
     ArrowTrendingUpIcon,
@@ -34,24 +33,6 @@ import { TrendChart } from '@/components/dashboard/TrendChart';
 import { getMonthRangeByParts, getVietnamDateParts } from '@/lib/date';
 
 const PREDEFINED_WALLET_ORDER = ['Tài khoản', 'Tiền mặt', 'Tiết kiệm', 'Vàng', 'Chứng khoán', 'Crypto', 'Trading'];
-
-// Framer Motion Variants
-const containerVariants = {
-    hidden: { opacity: 0 },
-    show: {
-        opacity: 1,
-        transition: { staggerChildren: 0.05 },
-    },
-};
-
-const itemVariants = {
-    hidden: { opacity: 0, y: 20 },
-    show: {
-        opacity: 1,
-        y: 0,
-        transition: { type: 'spring', stiffness: 300, damping: 24 },
-    },
-};
 
 function collectCategoryAndDescendantIds(categories, selectedId) {
     if (!selectedId || selectedId === 'all') return [];
@@ -416,9 +397,9 @@ export function Dashboard() {
     };
 
     return (
-        <Motion.div className="space-y-8 animate-in fade-in duration-500" variants={containerVariants} initial="hidden" animate="show">
+        <div className="space-y-8 animate-in fade-in duration-500">
             {/* Header & Filters */}
-            <Motion.div variants={itemVariants}>
+            <div>
                 <PageHeader
                     title="Overview"
                     subtitle="Your financial snapshot for this month"
@@ -458,7 +439,7 @@ export function Dashboard() {
                         </>
                     }
                 />
-            </Motion.div>
+            </div>
 
             {/* KPI Cards */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -630,20 +611,17 @@ export function Dashboard() {
                             </div>
                         ) : (
                             <div className="space-y-8">
-                                {budgetHealth.map((b, i) => {
+                                {budgetHealth.map((b) => {
                                     const percent = Math.min(b.percentage, 100);
                                     let barColor = 'primary';
                                     if (b.percentage > 90) barColor = 'danger';
                                     else if (b.percentage > 75) barColor = 'warning';
 
                                     return (
-                                        <Motion.button
+                                        <button
                                             key={b.id}
                                             type="button"
                                             onClick={() => openBudgetTransactions(b)}
-                                            initial={{ opacity: 0, x: -20 }}
-                                            animate={{ opacity: 1, x: 0 }}
-                                            transition={{ delay: i * 0.1 }}
                                             className="block w-full text-left rounded-[1.5rem] p-3 -mx-3 hover:bg-neutral-100/70 dark:hover:bg-white/[0.04] transition"
                                         >
                                             <div className="flex justify-between items-end mb-3">
@@ -658,7 +636,7 @@ export function Dashboard() {
                                                 </div>
                                             </div>
                                             <HeroProgress size="md" value={percent} color={barColor} aria-label={`${b.category?.name} budget`} className="shadow-sm" />
-                                        </Motion.button>
+                                        </button>
                                     );
                                 })}
                             </div>
@@ -745,16 +723,7 @@ export function Dashboard() {
                                         const grad = gradients[i % gradients.length];
 
                                         return (
-                                            <Motion.div
-                                                initial={{
-                                                    opacity: 0,
-                                                    scale: 0.95,
-                                                }}
-                                                animate={{
-                                                    opacity: 1,
-                                                    scale: 1,
-                                                }}
-                                                transition={{ delay: i * 0.1 }}
+                                            <div
                                                 key={acc.id}
                                                 className={`relative overflow-hidden rounded-[1.5rem] p-5 text-white shadow-lg bg-gradient-to-br ${grad} hover:scale-[1.02] transition-transform`}
                                             >
@@ -767,7 +736,7 @@ export function Dashboard() {
                                                     <p className="font-black text-2xl tabular-nums tracking-tight">{fmtMasked(acc.liveBalance)}</p>
                                                     <p className="text-[10px] font-bold opacity-60 uppercase mt-1 tracking-wider">{acc.type}</p>
                                                 </div>
-                                            </Motion.div>
+                                            </div>
                                         );
                                     })}
                                 </div>
@@ -792,6 +761,6 @@ export function Dashboard() {
                 categoryTree={categoryTree}
                 navigateToTransactions={openBudgetTransactions}
             />
-        </Motion.div>
+        </div>
     );
 }

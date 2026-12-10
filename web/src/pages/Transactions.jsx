@@ -14,13 +14,13 @@ import {
   DocumentDuplicateIcon,
 } from "@heroicons/react/24/outline";
 import { DataTable } from "@/components/ui/DataTable";
-import { Input } from "@heroui/input";
-import { Select, SelectItem } from "@heroui/select";
-import { Autocomplete, AutocompleteItem } from "@heroui/autocomplete";
-import { Button } from "@heroui/button";
-import { Pagination } from "@heroui/pagination";
-import { Chip } from "@heroui/chip";
-import { Tooltip } from "@heroui/tooltip";
+import { Input } from "@/components/ui/compat";
+import { Select, SelectItem } from "@/components/ui/compat";
+import { Autocomplete, AutocompleteItem } from "@/components/ui/compat";
+import { Button } from "@/components/ui/compat";
+import { Pagination } from "@/components/ui/compat";
+import { Chip } from "@/components/ui/compat";
+import { Tooltip } from "@/components/ui/compat";
 import { useLocation, useNavigate } from "react-router-dom";
 
 import {
@@ -367,7 +367,7 @@ export function TransactionModal({ open, onClose, transaction }) {
         <div className="grid grid-cols-2 gap-4">
           <Field label={`Amount (${sym})`}>
             <AmountInput
-              placeholder={currency === "VND" ? "0 ₫" : "0.00"}
+              placeholder={currency === "VND" ? "0" : "0.00"}
               value={form.amount}
               onChange={(e) => handleFormChange("amount", e.target.value)}
               required

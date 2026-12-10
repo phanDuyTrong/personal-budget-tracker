@@ -52,9 +52,9 @@ export function AppShell() {
     };
 
     return (
-        <div className="flex h-screen bg-neutral-50 dark:bg-neutral-950 text-neutral-900 dark:text-neutral-50 overflow-hidden">
+        <div className="flex h-screen bg-background text-foreground overflow-hidden">
             {/* Sidebar Desktop */}
-            <aside className="hidden md:flex flex-col w-64 border-r border-neutral-200 dark:border-neutral-800 glass-card backdrop-blur-xl">
+            <aside className="hidden md:flex flex-col w-64 border-r border-border bg-card">
                 <div className="p-6 flex items-center gap-3">
                     <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center text-white font-bold text-xl">
                         B
