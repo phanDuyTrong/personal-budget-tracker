@@ -1,5 +1,6 @@
 // ── UI bridge: app-level primitives built on the compat layer + design tokens ──
 import React from 'react';
+import { animate } from 'animejs';
 export { DatePicker } from './DatePicker';
 export { ErrorBoundary } from './ErrorBoundary';
 import { DynamicIcon } from './DynamicIcon';
@@ -467,5 +468,53 @@ export function RingProgress({ value = 0, size = 44, stroke = 5, tone = 'primary
             </svg>
             {children && <div className="absolute inset-0 flex items-center justify-center">{children}</div>}
         </div>
+    );
+}
+
+// Animated number: counts from the previous value to the new one with
+// anime.js, writing straight to the DOM (no React re-render per frame).
+// Screen readers get the final value at once via the sr-only copy; reduced
+// motion and non-numeric output (masked "***") skip the animation.
+export function CountUp({ value, format = (n) => String(Math.round(n)), duration = 800, className = '' }) {
+    const ref = React.useRef(null);
+    const shown = React.useRef(0); // the number currently on screen
+    const running = React.useRef(null);
+    const formatRef = React.useRef(format);
+    formatRef.current = format; // callers pass inline formatters; don't restart on those
+    const target = Number(value) || 0;
+    const finalText = format(target);
+
+    React.useEffect(() => {
+        const node = ref.current;
+        if (!node) return undefined;
+        const fmt = formatRef.current;
+        const reduce = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+        const masked = fmt(target) === fmt(shown.current) && shown.current !== target;
+        if (reduce || masked || shown.current === target) {
+            shown.current = target;
+            node.textContent = fmt(target);
+            return undefined;
+        }
+        const state = { n: shown.current };
+        running.current = animate(state, {
+            n: target,
+            duration,
+            ease: 'outExpo',
+            onUpdate: () => { shown.current = state.n; node.textContent = formatRef.current(state.n); },
+            onComplete: () => { shown.current = target; node.textContent = formatRef.current(target); running.current = null; },
+        });
+        return () => { running.current?.cancel(); running.current = null; };
+    }, [target, duration]);
+
+    // Formatting can change without the number changing (hide balances, currency).
+    React.useEffect(() => {
+        if (!running.current && ref.current) ref.current.textContent = finalText;
+    }, [finalText]);
+
+    return (
+        <span className={className}>
+            <span ref={ref} aria-hidden="true">{finalText}</span>
+            <span className="sr-only">{finalText}</span>
+        </span>
     );
 }

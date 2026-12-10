@@ -7,7 +7,7 @@ import { useCategories } from '@/features/categories/hooks';
 import { useTransactions } from '@/features/transactions/hooks';
 import { TRANSACTION_SORT_MODES, sortTransactionsForDisplay } from '@/features/transactions/sort';
 import { useFormatAmount } from '@/hooks/useTranslation';
-import { AmountDisplay, CategoryBadge, Delta, DynamicIcon, EmptyState, Modal, PageHeader, Panel, RingProgress, TableSkeleton, Tile } from '@/components/ui';
+import { AmountDisplay, CategoryBadge, CountUp, Delta, DynamicIcon, EmptyState, Modal, PageHeader, Panel, RingProgress, TableSkeleton, Tile } from '@/components/ui';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { Skeleton } from "@/components/ui/compat";
 import { Select, SelectItem } from "@/components/ui/compat";
@@ -310,7 +310,9 @@ function BudgetHealthModal({
     );
 }
 
-function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color, fill, inverse = false, loading }) {
+const formatPercent = (n) => `${n.toFixed(1)}%`;
+
+function StatTile({ icon: Icon, label, value, display, delta, good, trend, dataKey, color, fill, inverse = false, loading }) {
     return (
         <Tile inverse={inverse} className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -324,7 +326,7 @@ function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color
                 {loading ? (
                     <Skeleton className="mt-1 h-7 w-3/4 rounded-lg" />
                 ) : (
-                    <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight" title={value}>{value}</p>
+                    <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight" title={value}>{display ?? value}</p>
                 )}
             </div>
             <Sparkline data={trend} dataKey={dataKey} color={color} fill={fill} />
@@ -332,7 +334,7 @@ function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color
     );
 }
 
-function MiniStat({ icon: Icon, label, value, note, loading }) {
+function MiniStat({ icon: Icon, label, value, display, note, loading }) {
     return (
         <div className="rounded-[22px] bg-panel p-4">
             <div className="flex items-center gap-2">
@@ -340,13 +342,13 @@ function MiniStat({ icon: Icon, label, value, note, loading }) {
                 <span className="truncate text-sm font-medium">{label}</span>
             </div>
             <div className="mt-3">{note}</div>
-            {loading ? <Skeleton className="mt-1 h-7 w-2/3 rounded-lg" /> : <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight">{value}</p>}
+            {loading ? <Skeleton className="mt-1 h-7 w-2/3 rounded-lg" /> : <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight">{display ?? value}</p>}
         </div>
     );
 }
 
 // Net worth hero: its own card with a gradient derived from the chosen accent.
-function NetWorthCard({ value, walletCount, trend, loading, onOpen }) {
+function NetWorthCard({ value, display, walletCount, trend, loading, onOpen }) {
     return (
         <section className="hero-gradient rounded-[28px] p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
@@ -373,7 +375,7 @@ function NetWorthCard({ value, walletCount, trend, loading, onOpen }) {
                 {loading ? (
                     <Skeleton className="h-10 w-48 rounded-xl bg-white/20" />
                 ) : (
-                    <p className="truncate text-4xl font-semibold tabular-nums tracking-tight sm:text-[42px]" title={value}>{value}</p>
+                    <p className="truncate text-4xl font-semibold tabular-nums tracking-tight sm:text-[42px]" title={value}>{display ?? value}</p>
                 )}
                 <div className="w-full sm:w-56">
                     <Sparkline data={trend} dataKey="netWorth" color="#ffffff" height={56} />
@@ -514,6 +516,7 @@ export function Dashboard() {
                 <div className="order-first space-y-4 xl:order-none xl:col-span-6 xl:col-start-7 xl:row-start-1">
                 <NetWorthCard
                     value={fmtMasked(kpis?.totalBalance || 0)}
+                    display={<CountUp value={kpis?.totalBalance || 0} format={fmtMasked} />}
                     walletCount={wallets.length}
                     trend={trend}
                     loading={kpiLoading}
@@ -539,6 +542,7 @@ export function Dashboard() {
                             icon={ArrowDownLeftIcon}
                             label="Income"
                             value={fmtMasked(kpis?.monthlyIncome || 0)}
+                            display={<CountUp value={kpis?.monthlyIncome || 0} format={fmtMasked} />}
                             delta={kpis?.deltas?.income}
                             good={(kpis?.deltas?.income ?? 0) >= 0}
                             trend={trend}
@@ -551,6 +555,7 @@ export function Dashboard() {
                             icon={ArrowUpRightIcon}
                             label="Spent"
                             value={fmtMasked(kpis?.monthlyExpenses || 0)}
+                            display={<CountUp value={kpis?.monthlyExpenses || 0} format={fmtMasked} />}
                             delta={kpis?.deltas?.expenses}
                             good={(kpis?.deltas?.expenses ?? 0) <= 0}
                             trend={trend}
@@ -567,6 +572,7 @@ export function Dashboard() {
                             label="Savings rate"
                             loading={kpiLoading}
                             value={`${(kpis?.savingsRate || 0).toFixed(1)}%`}
+                            display={<CountUp value={kpis?.savingsRate || 0} format={formatPercent} />}
                             note={typeof kpis?.deltas?.savingsRate === 'number'
                                 ? <Delta value={kpis.deltas.savingsRate} good={kpis.deltas.savingsRate >= 0} />
                                 : <span className="text-xs text-muted-foreground">vs last month</span>}
