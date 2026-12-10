@@ -348,3 +348,83 @@ describe("resolveTelegramDraftSelection", () => {
     ).toMatchObject({ kind: "cancel" });
   });
 });
+
+describe("smart capture (history, contacts, transfer phrases)", () => {
+  const ctx = {
+    ...context,
+    contacts: [
+      ...context.contacts,
+      { id: "contact-in", name: "Ín" },
+      { id: "contact-ba", name: "Ba" },
+    ],
+    categories: [
+      ...context.categories,
+      { id: "cat-drink", name: "Uống nước", type: "expense" },
+      { id: "cat-family", name: "Cho tiền người thân", type: "expense" },
+      { id: "cat-transfer", name: "Chuyển tiền", type: "expense" },
+      { id: "cat-phone", name: "Điện thoại", type: "expense" },
+    ],
+  };
+  const parse = (text: string) => {
+    const result = parseTelegramTransaction(text, ctx);
+    if (!result.ok) throw new Error(result.reason);
+    return result;
+  };
+
+  it("keeps the contact in the description and links it", () => {
+    const result = parse("40k đi ăn với ín");
+    expect(result.amount).toBe(40000);
+    expect(result.description).toBe("đi ăn với ín");
+    expect(result.contactId).toBe("contact-in");
+  });
+
+  it("keeps 'cho ín' and strips only the wallet", () => {
+    const result = parse("mua nước sâm cho ín 10k tiền mặt");
+    expect(result.description).toBe("mua nước sâm cho ín");
+    expect(result.walletId).toBe("wallet-cash");
+    expect(result.contactId).toBe("contact-in");
+  });
+
+  it("does not pull a category from a shared filler word like 'cho'", () => {
+    expect(parse("bơm lốp xe cho xe 20k").categoryId).not.toBe("cat-family");
+    expect(parse("uống cà hê 49k").categoryId).toBeNull();
+  });
+
+  it("does not read 'bà' as the contact Ba", () => {
+    expect(parse("mua quà cho bà ngọc 180k").contactId).toBeNull();
+    expect(parse("mua thuốc cho ba 100k").contactId).toBe("contact-ba");
+  });
+
+  it("does not create a contact from an unknown person", () => {
+    expect(parse("mua quà cho cháu 100k").contactId).toBeNull();
+  });
+
+  it("đổi tiền mặt is a transfer from Tài khoản to Tiền mặt", () => {
+    const result = parse("đổi tiền mặt 500k");
+    expect(result.type).toBe("transfer");
+    expect(result.walletId).toBe("wallet-account");
+    expect(result.toWalletId).toBe("wallet-cash");
+    expect(result.categoryId).toBe("cat-transfer");
+  });
+
+  it("nạp/nộp tiền vào tk is a transfer from Tiền mặt to Tài khoản", () => {
+    for (const text of ["nạp tiền vào tk 1tr", "nộp tiền vào tài khoản 1tr"]) {
+      const result = parse(text);
+      expect(result.type).toBe("transfer");
+      expect(result.walletId).toBe("wallet-cash");
+      expect(result.toWalletId).toBe("wallet-account");
+    }
+  });
+
+  it("chuyển tiền with wallets in the text is a transfer", () => {
+    const result = parse("chuyển tiền từ tài khoản sang tiền mặt 200k");
+    expect(result.type).toBe("transfer");
+    expect(result.walletId).toBe("wallet-account");
+    expect(result.toWalletId).toBe("wallet-cash");
+  });
+
+  it("phone top-ups stay expenses", () => {
+    expect(parse("nạp 50k tiền điện thoại").type).toBe("expense");
+    expect(parse("nạp 4G 20k").type).toBe("expense");
+  });
+});
