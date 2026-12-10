@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Outlet, NavLink, useNavigate } from 'react-router-dom';
+import { Outlet, NavLink, useNavigate, useLocation } from 'react-router-dom';
 
 import { useT } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
@@ -89,6 +89,7 @@ function RoundButton({ label, onClick, children, className = '' }) {
 export function AppShell() {
     const t = useT();
     const navigate = useNavigate();
+    const location = useLocation();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
     const { theme, setTheme, sidebarCollapsed: collapsed, setSidebarCollapsed } = useSettingsStore();
     const { user, clearAuth } = useAuthStore();
@@ -228,7 +229,10 @@ export function AppShell() {
             <main className="flex-1 flex flex-col min-w-0 overflow-hidden relative">
                 <div className="flex-1 overflow-y-auto pt-14 md:pt-0">
                     <div className="mx-auto max-w-[1400px] px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] md:px-8 md:py-8">
-                        <Outlet />
+                        {/* keyed by path so each page eases in on navigation */}
+                        <div key={location.pathname} className="page-in">
+                            <Outlet />
+                        </div>
                     </div>
                 </div>
             </main>

@@ -347,7 +347,7 @@ export function Panel({ title, subtitle, actions, children, className = '' }) {
 export function Tile({ children, className = '', inverse = false, ...rest }) {
     return (
         <div
-            className={`rounded-[22px] p-4 sm:p-5 ${inverse ? 'hero-gradient' : 'bg-card text-card-foreground'} ${className}`}
+            className={`rounded-[22px] p-4 sm:p-5 ${inverse ? 'hero-gradient' : 'bg-card text-card-foreground'} ${rest.onClick ? 'lift cursor-pointer' : ''} ${className}`}
             {...rest}
         >
             {children}
@@ -451,7 +451,8 @@ export function RingProgress({ value = 0, size = 44, stroke = 5, tone = 'primary
                         strokeLinecap="round"
                         strokeDasharray={c}
                         strokeDashoffset={c * (1 - pct / 100)}
-                        style={{ transition: 'stroke-dashoffset 600ms ease' }}
+                        // draws in from empty on mount, then eases between values
+                        style={{ '--ring-c': c, animation: 'ring-draw 0.7s var(--ease-out) both', transition: 'stroke-dashoffset 600ms var(--ease-out)' }}
                     />
                 )}
                 {angle !== null && (

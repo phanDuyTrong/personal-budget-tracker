@@ -352,7 +352,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
 
   const isSaving = create.isPending || update.isPending;
   const hasExtraDetails =
-    !!form.contactId || !!form.tripId || !!form.linkedTransactionId;
+    !!form.linkedTransactionId;
   const budgetTone =
     activeBudgetPercent > 90 ? "danger" : activeBudgetPercent > 75 ? "warning" : "success";
 
@@ -488,6 +488,36 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           </Field>
         )}
 
+        <Field label="For who (contact)">
+          <Autocomplete
+            placeholder="Choose contact"
+            defaultFilter={viFilter}
+            selectedKey={form.contactId || null}
+            onSelectionChange={(key) => handleFormChange("contactId", key || "")}
+          >
+            <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
+              Khác
+            </AutocompleteItem>
+            {contacts.map((c) => (
+              <AutocompleteItem key={c.id} textValue={c.name}>
+                {c.name}
+              </AutocompleteItem>
+            ))}
+          </Autocomplete>
+          {form.contactId && form.contactId !== OTHER_VALUE && (
+            <label htmlFor="isDebt" className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-field px-3.5 text-sm">
+              <input
+                type="checkbox"
+                id="isDebt"
+                checked={form.isDebt}
+                onChange={(e) => handleFormChange("isDebt", e.target.checked)}
+                className="h-4 w-4 accent-[var(--primary)]"
+              />
+              Record as debt
+            </label>
+          )}
+        </Field>
+
         <Field label="Note">
           <Textarea
             placeholder="What was it for?"
@@ -498,44 +528,16 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           />
         </Field>
 
+        {canLinkRepayment && (
         <details className="group rounded-2xl bg-muted" open={hasExtraDetails || undefined}>
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
             More details
             <span className="text-xs font-normal text-muted-foreground">
-              Contact, debt{canLinkRepayment ? ", repayment" : ""}
+              Repayment
               <span className="ml-1 inline-block transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
             </span>
           </summary>
           <div className="space-y-4 px-4 pb-4">
-            <Field label="For who (contact)">
-              <Autocomplete
-                placeholder="Choose contact"
-                defaultFilter={viFilter}
-                selectedKey={form.contactId || null}
-                onSelectionChange={(key) => handleFormChange("contactId", key || "")}
-              >
-                <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
-                  Khác
-                </AutocompleteItem>
-                {contacts.map((c) => (
-                  <AutocompleteItem key={c.id} textValue={c.name}>
-                    {c.name}
-                  </AutocompleteItem>
-                ))}
-              </Autocomplete>
-              {form.contactId && form.contactId !== OTHER_VALUE && (
-                <label htmlFor="isDebt" className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-field px-3.5 text-sm">
-                  <input
-                    type="checkbox"
-                    id="isDebt"
-                    checked={form.isDebt}
-                    onChange={(e) => handleFormChange("isDebt", e.target.checked)}
-                    className="h-4 w-4 accent-[var(--primary)]"
-                  />
-                  Record as debt
-                </label>
-              )}
-            </Field>
             {canLinkRepayment && (
               <Field label="Repayment for (optional)">
                 <Autocomplete
@@ -559,6 +561,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
             )}
           </div>
         </details>
+        )}
 
         {linkedGoals.length > 0 && (
           <div className="rounded-2xl bg-success/10 p-3.5">

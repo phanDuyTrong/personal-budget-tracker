@@ -233,7 +233,7 @@ export function Wallets() {
                 </Panel>
             ) : (
                 <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
-                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                    <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {wallets.map(acc => {
                             const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
                             const isNegative = Number(acc.liveBalance) < 0;

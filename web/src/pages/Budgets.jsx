@@ -244,7 +244,7 @@ export function Budgets() {
             />
 
             {!isLoading && sortedBudgets.length > 0 && (
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Tile inverse className="col-span-2 flex flex-col gap-4">
                         <div className="flex items-center justify-between gap-3">
                             <span className="text-sm font-medium">Spent this month</span>

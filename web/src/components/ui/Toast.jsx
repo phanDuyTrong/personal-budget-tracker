@@ -44,7 +44,7 @@ export function ToastProvider({ children }) {
                         <div
                             key={toast.id}
                             role={toast.type === 'error' ? 'alert' : 'status'}
-                            className="pointer-events-auto flex items-center gap-3 rounded-2xl border border-border bg-popover p-3 pr-3.5 shadow-xl"
+                            className="toast-in pointer-events-auto flex items-center gap-3 rounded-2xl border border-border bg-popover p-3 pr-3.5 shadow-xl"
                         >
                             <div style={{ background: bg, color }} className="shrink-0 rounded-full p-2">
                                 {icons[toast.type]}

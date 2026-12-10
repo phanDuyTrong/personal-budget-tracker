@@ -318,7 +318,7 @@ export function Goals() {
             />
 
             {!isLoading && visibleGoals.length > 0 && (
-                <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+                <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Tile inverse className="col-span-2 flex flex-col gap-4">
                         <div className="flex items-center justify-between gap-3">
                             <span className="text-sm font-medium">Saved toward goals</span>
@@ -369,7 +369,7 @@ export function Goals() {
                 </Tile>
             ) : (
                 <Panel title="Your goals" subtitle="Progress follows the linked wallet's balance and contributions">
-                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {visibleGoals.map(g => {
                             const isCompleted = g.percentage >= 100;
                             const walletName = g.wallet?.name || walletNameById[g.walletId];

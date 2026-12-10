@@ -720,7 +720,7 @@ export function TravelTracker() {
                                 tabIndex={0}
                                 onClick={() => setSelectedTrip(trip)}
                                 onKeyDown={(e) => { if (e.key === 'Enter') setSelectedTrip(trip); }}
-                                className="group flex cursor-pointer flex-col gap-5 rounded-[22px] bg-card p-4 text-left transition-shadow hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
+                                className="group flex cursor-pointer flex-col gap-5 rounded-[22px] bg-card p-4 text-left lift focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:p-5"
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="flex min-w-0 items-center gap-2.5">

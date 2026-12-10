@@ -509,7 +509,7 @@ export function Dashboard() {
                 }
             />
 
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
+            <div className="stagger grid grid-cols-1 gap-4 xl:grid-cols-12 xl:items-start">
                 {/* Right column first in the DOM order on phones: the month at a glance comes before charts. */}
                 <div className="order-first space-y-4 xl:order-none xl:col-span-6 xl:col-start-7 xl:row-start-1">
                 <NetWorthCard

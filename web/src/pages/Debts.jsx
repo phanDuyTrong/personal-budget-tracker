@@ -47,7 +47,7 @@ export function Debts() {
         <div className="space-y-6">
             <PageHeader title={t('debts.title')} subtitle={t('debts.subtitle')} />
 
-            <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+            <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                 <Tile inverse className="col-span-2 flex flex-col gap-6">
                     <span className="text-sm font-medium">Net position</span>
                     <div>
