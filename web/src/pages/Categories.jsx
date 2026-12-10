@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PlusIcon, PencilIcon, TrashIcon, ChevronRightIcon, ChevronDownIcon, TagIcon } from '@heroicons/react/24/outline';
 import { Button } from "@/components/ui/compat";
+import { Tabs, Tab } from "@/components/ui/compat";
 import { Input as HeroInput } from "@/components/ui/compat";
 import { Select as HeroSelect, SelectItem } from "@/components/ui/compat";
 import { Skeleton } from "@/components/ui/compat";
@@ -8,7 +9,7 @@ import { Tooltip } from "@/components/ui/compat";
 import { Chip } from "@/components/ui/compat";
 import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter } from "@/components/ui/compat";
 import { useCategories, useCategoryMutations } from '@/features/categories/hooks';
-import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon, GlassCard, PageHeader } from '@/components/ui';
+import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon,  PageHeader , Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 
 const ICONS = [
@@ -109,10 +110,10 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 )}
 
                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-neutral-500">Icon</p>
+                    <p className="text-sm font-medium text-muted-foreground">Icon</p>
                     <div className="flex flex-wrap gap-2">
                         {ICONS.map(icon => (
-                            <button key={icon} type="button" onClick={() => setForm(f => ({ ...f, icon }))} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${form.icon === icon ? 'bg-primary text-white scale-110 shadow-lg' : 'bg-neutral-100 dark:bg-neutral-800 text-neutral-500 hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}>
+                            <button key={icon} type="button" onClick={() => setForm(f => ({ ...f, icon }))} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${form.icon === icon ? 'bg-primary text-white scale-110 shadow-lg' : 'bg-muted text-muted-foreground hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}>
                                 <DynamicIcon name={icon} className="h-6 w-6" />
                             </button>
                         ))}
@@ -120,7 +121,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 </div>
 
                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-neutral-500">Color</p>
+                    <p className="text-sm font-medium text-muted-foreground">Color</p>
                     <div className="flex flex-wrap gap-2">
                         {COLORS.map(color => (
                             <button
@@ -134,7 +135,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                     </div>
                 </div>
 
-                <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex gap-2 justify-end pt-4 border-t border-border">
                     <Button variant="light" onClick={onClose}>Cancel</Button>
                     <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save' : 'Create'}</Button>
                 </div>
@@ -151,7 +152,7 @@ function ReassignModal({ open, onClose, category, onReassign }) {
     return (
         <Modal open={open} onClose={onClose} title="Reassign Transactions" size="sm">
             <div className="p-6 space-y-6">
-                <p className="text-sm text-neutral-500">"{category?.name}" has linked transactions. Select a new category before deleting:</p>
+                <p className="text-sm text-muted-foreground">"{category?.name}" has linked transactions. Select a new category before deleting:</p>
                 <HeroSelect 
                     label="Reassign to"
                     selectedKeys={[newId]}
@@ -172,6 +173,7 @@ function ReassignModal({ open, onClose, category, onReassign }) {
 
 export function Categories() {
     const [filter, setFilter] = useState('all');
+    const [viewMode, setViewMode] = useViewMode('categories');
     const [modal, setModal] = useState(null); // null | 'new' | { category, parentCategory? }
     const [confirmDel, setConfirmDel] = useState(null);
     const [reassignModal, setReassignModal] = useState(null);
@@ -203,115 +205,142 @@ export function Categories() {
         setReassignModal(null);
     };
 
+    const reveal = 'transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100';
+
     return (
-        <div className="space-y-8 animate-in fade-in duration-500">
+        <div className="space-y-6">
             <PageHeader
                 title="Categories"
-                subtitle="Organize your income and expenses"
+                subtitle="How your income and spending are grouped"
                 actions={
                     <>
-                    <HeroSelect 
-                        className="w-32"
-                        selectedKeys={[filter]} 
-                        onSelectionChange={keys => setFilter(Array.from(keys)[0])}
-                        variant="flat"
-                    >
-                        <SelectItem key="all" textValue="All">All</SelectItem>
-                        <SelectItem key="expense" textValue="Expense">Expense</SelectItem>
-                        <SelectItem key="income" textValue="Income">Income</SelectItem>
-                    </HeroSelect>
-                    <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal({ category: null, parentCategory: null })} className="font-bold">
-                        Add Category
-                    </Button>
+                        <Tabs selectedKey={filter} onSelectionChange={setFilter} aria-label="Category type" className="bg-card">
+                            <Tab key="all" title="All" />
+                            <Tab key="expense" title="Expense" />
+                            <Tab key="income" title="Income" />
+                        </Tabs>
+                        <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal({ category: null, parentCategory: null })}>
+                            New category
+                        </Button>
                     </>
                 }
             />
 
             {isLoading ? (
-                <div className="space-y-4">{Array(5).fill(0).map((_, i) => <Skeleton key={i} className="h-16 rounded-3xl" />)}</div>
+                <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-40 rounded-[22px]" />)}</div>
             ) : filtered.length === 0 ? (
-                <EmptyState icon={TagIcon} title="No categories" description="Add categories to organize your transactions." action={<Button color="primary" onClick={() => setModal({ category: null, parentCategory: null })} startContent={<PlusIcon className="h-4 w-4" />}>Add Category</Button>} />
-            ) : (
-                <div className="grid grid-cols-1 gap-4">
-                    {filtered.map(cat => (
-                        <GlassCard key={cat.id} className="p-0">
-                            <div className="flex items-center gap-4 px-6 py-4 hover:bg-neutral-100 dark:hover:bg-neutral-800/50 transition-colors group">
-                                <div 
-                                    className="w-12 h-12 rounded-2xl flex items-center justify-center flex-shrink-0" 
-                                    style={{ 
-                                        backgroundColor: `${displayCategoryColor(cat)}20`,
-                                        color: displayCategoryColor(cat),
-                                    }}
-                                >
-                                    <DynamicIcon name={cat.icon} className="h-6 w-6" />
-                                </div>
-                                <div className="flex-1">
-                                    <h3 className="font-black text-neutral-900 dark:text-white tracking-tight">{cat.name}</h3>
-                                    <div className="flex items-center gap-2 mt-1">
-                                        <Chip size="xs" variant="flat" color={cat.type === 'income' ? 'success' : 'danger'} className="h-4 text-[9px] font-black uppercase">
-                                            {cat.type}
-                                        </Chip>
-                                        <span className="text-[10px] text-neutral-400 font-bold uppercase tracking-widest">
-                                            {(cat.children || []).length} Sub-categories
+                <Tile>
+                    <EmptyState icon={TagIcon} title="No categories" description="Add categories to organize your transactions." action={<Button color="primary" onClick={() => setModal({ category: null, parentCategory: null })} startContent={<PlusIcon className="h-4 w-4" />}>Add category</Button>} />
+                </Tile>
+            ) : viewMode === 'list' ? (
+                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                    <Tile className="!p-0 overflow-hidden">
+                        <ul className="divide-y divide-border">
+                            {filtered.map(cat => (
+                                <li key={cat.id}>
+                                    <div className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${displayCategoryColor(cat)}1f`, color: displayCategoryColor(cat) }}>
+                                            <DynamicIcon name={cat.icon} className="h-4 w-4" />
                                         </span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate font-medium">{cat.name}</p>
+                                            <p className="text-xs text-muted-foreground">{(cat.children || []).length} sub-categor{(cat.children || []).length === 1 ? 'y' : 'ies'}</p>
+                                        </div>
+                                        <span className={`hidden rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline ${cat.type === 'income' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
+                                            {cat.type === 'income' ? 'Income' : 'Expense'}
+                                        </span>
+                                        <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
+                                            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add sub-category to ${cat.name}`} title="Add sub-category" onClick={() => setModal({ category: null, parentCategory: cat })}>
+                                                <PlusIcon className="h-4 w-4" />
+                                            </Button>
+                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${cat.name}`} title="Edit" onClick={() => setModal({ category: cat, parentCategory: null })}>
+                                                <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                            </Button>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${cat.name}`} title="Delete" onClick={() => setConfirmDel(cat)}>
+                                                <TrashIcon className="h-4 w-4" />
+                                            </Button>
+                                        </div>
                                     </div>
-                                </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    <Tooltip content="Add Sub-category">
-                                        <Button isIconOnly size="sm" variant="light" color="primary" onClick={() => setModal({ category: null, parentCategory: cat })}>
+                                    {(cat.children || []).map(sub => (
+                                        <div key={sub.id} className="group flex items-center gap-3 py-2 pl-14 pr-4 transition-colors hover:bg-muted/40 sm:pl-[68px] sm:pr-5">
+                                            <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full" style={{ backgroundColor: `${displayCategoryColor(sub)}1f`, color: displayCategoryColor(sub) }}>
+                                                <DynamicIcon name={sub.icon} className="h-3.5 w-3.5" />
+                                            </span>
+                                            <span className="min-w-0 flex-1 truncate text-sm">{sub.name}</span>
+                                            <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
+                                                <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${sub.name}`} title="Edit" onClick={() => setModal({ category: sub, parentCategory: null })}>
+                                                    <PencilIcon className="h-4 w-4 text-muted-foreground" />
+                                                </Button>
+                                                <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${sub.name}`} title="Delete" onClick={() => setConfirmDel(sub)}>
+                                                    <TrashIcon className="h-4 w-4" />
+                                                </Button>
+                                            </div>
+                                        </div>
+                                    ))}
+                                </li>
+                            ))}
+                        </ul>
+                    </Tile>
+                </Panel>
+            ) : (
+                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                    <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
+                        {filtered.map(cat => (
+                            <Tile key={cat.id} className="space-y-4">
+                                <div className="group flex items-center gap-3">
+                                    <span
+                                        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full"
+                                        style={{ backgroundColor: `${displayCategoryColor(cat)}1f`, color: displayCategoryColor(cat) }}
+                                    >
+                                        <DynamicIcon name={cat.icon} className="h-5 w-5" />
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                        <h3 className="truncate font-medium">{cat.name}</h3>
+                                        <p className="text-xs text-muted-foreground">
+                                            <span className={cat.type === 'income' ? 'text-success' : 'text-destructive'}>{cat.type === 'income' ? 'Income' : 'Expense'}</span>
+                                            {' · '}{(cat.children || []).length} sub-categor{(cat.children || []).length === 1 ? 'y' : 'ies'}
+                                        </p>
+                                    </div>
+                                    <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
+                                        <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add sub-category to ${cat.name}`} title="Add sub-category" onClick={() => setModal({ category: null, parentCategory: cat })}>
                                             <PlusIcon className="h-4 w-4" />
                                         </Button>
-                                    </Tooltip>
-                                    <Tooltip content="Edit">
-                                        <Button isIconOnly size="sm" variant="light" onClick={() => setModal({ category: cat, parentCategory: null })}>
-                                            <PencilIcon className="h-4 w-4 text-neutral-400" />
+                                        <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${cat.name}`} title="Edit" onClick={() => setModal({ category: cat, parentCategory: null })}>
+                                            <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                         </Button>
-                                    </Tooltip>
-                                    <Tooltip content="Delete" color="danger">
-                                        <Button isIconOnly size="sm" variant="light" color="danger" onClick={() => setConfirmDel(cat)}>
-                                            <TrashIcon className="h-4 w-4 text-neutral-400 hover:text-danger" />
+                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${cat.name}`} title="Delete" onClick={() => setConfirmDel(cat)}>
+                                            <TrashIcon className="h-4 w-4" />
                                         </Button>
-                                    </Tooltip>
-                                </div>
-                            </div>
-                            
-                            {/* Children */}
-                            {(cat.children || []).length > 0 && (
-                                <div className="px-6 pb-6 pt-2">
-                                    <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-3">
-                                        {cat.children.map(sub => (
-                                            <div key={sub.id} className="relative group/sub flex flex-col items-center justify-center p-4 rounded-2xl bg-neutral-50 dark:bg-neutral-800/30 border border-neutral-200 dark:border-neutral-800 hover:bg-neutral-100 dark:hover:bg-neutral-800/80 transition-all text-center">
-                                                <div 
-                                                    className="w-10 h-10 rounded-xl flex items-center justify-center mb-3 shadow-sm" 
-                                                    style={{ backgroundColor: `${displayCategoryColor(sub)}20`, color: displayCategoryColor(sub) }}
-                                                >
-                                                    <DynamicIcon name={sub.icon} className="h-5 w-5" />
-                                                </div>
-                                                <span className="text-xs font-bold text-neutral-700 dark:text-neutral-300 truncate w-full">{sub.name}</span>
-                                                
-                                                <div className="absolute top-1 right-1 flex flex-col opacity-0 group-hover/sub:opacity-100 transition-opacity">
-                                                    <Button isIconOnly size="xs" variant="light" onClick={() => setModal({ category: sub, parentCategory: null })}>
-                                                        <PencilIcon className="h-3 w-3 text-neutral-400" />
-                                                    </Button>
-                                                    <Button isIconOnly size="xs" variant="light" color="danger" onClick={() => setConfirmDel(sub)}>
-                                                        <TrashIcon className="h-3 w-3 text-neutral-400 hover:text-danger" />
-                                                    </Button>
-                                                </div>
-                                            </div>
-                                        ))}
-                                        <button 
-                                            onClick={() => setModal({ category: null, parentCategory: cat })}
-                                            className="flex flex-col items-center justify-center p-4 rounded-2xl border-2 border-dashed border-neutral-200 dark:border-neutral-800 hover:border-primary/50 hover:bg-primary/5 transition-all group/add text-neutral-400 hover:text-primary"
-                                        >
-                                            <PlusIcon className="w-6 h-6 mb-1" />
-                                            <span className="text-[10px] font-black uppercase tracking-wider">Add Sub</span>
-                                        </button>
                                     </div>
                                 </div>
-                            )}
-                        </GlassCard>
-                    ))}
-                </div>
+
+                                {(cat.children || []).length > 0 && (
+                                    <ul className="grid grid-cols-1 gap-1 rounded-2xl bg-muted p-1.5 sm:grid-cols-2">
+                                        {cat.children.map(sub => (
+                                            <li key={sub.id} className="group flex items-center gap-2.5 rounded-xl bg-card py-1.5 pl-1.5 pr-1">
+                                                <span
+                                                    className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full"
+                                                    style={{ backgroundColor: `${displayCategoryColor(sub)}1f`, color: displayCategoryColor(sub) }}
+                                                >
+                                                    <DynamicIcon name={sub.icon} className="h-3.5 w-3.5" />
+                                                </span>
+                                                <span className="min-w-0 flex-1 truncate text-sm">{sub.name}</span>
+                                                <div className={`flex shrink-0 ${reveal}`}>
+                                                    <Button isIconOnly size="sm" variant="light" className="h-7 w-7" aria-label={`Edit ${sub.name}`} title="Edit" onClick={() => setModal({ category: sub, parentCategory: null })}>
+                                                        <PencilIcon className="h-3.5 w-3.5 text-muted-foreground" />
+                                                    </Button>
+                                                    <Button isIconOnly size="sm" variant="light" color="danger" className="h-7 w-7" aria-label={`Delete ${sub.name}`} title="Delete" onClick={() => setConfirmDel(sub)}>
+                                                        <TrashIcon className="h-3.5 w-3.5" />
+                                                    </Button>
+                                                </div>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                )}
+                            </Tile>
+                        ))}
+                    </div>
+                </Panel>
             )}
 
             {modal !== null && <CategoryModal open onClose={() => setModal(null)} category={modal.category} parentCategory={modal.parentCategory} />}

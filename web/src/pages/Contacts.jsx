@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { PlusIcon, PencilIcon, TrashIcon, UsersIcon, EnvelopeIcon, PhoneIcon, MagnifyingGlassIcon } from '@heroicons/react/24/outline';
 import { useContacts, useContactMutations } from '@/features/contacts/hooks';
-import { Modal, Button, Input, Field, Skeleton, EmptyState, ConfirmModal } from '@/components/ui';
+import { Modal, Button, Input, Field, Skeleton, EmptyState, ConfirmModal, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 
 function ContactModal({ open, onClose, contact }) {
@@ -43,7 +43,7 @@ function ContactModal({ open, onClose, contact }) {
                         <Input type="tel" placeholder="+1 234 567 8900" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
                     </Field>
                 </div>
-                <div className="flex gap-2 justify-end pt-4 border-t border-neutral-100 dark:border-neutral-800">
+                <div className="flex justify-end gap-2 border-t border-border pt-4">
                     <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
                     <Button type="submit" loading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Add Contact'}</Button>
                 </div>
@@ -56,6 +56,7 @@ export function Contacts() {
     const [modal, setModal] = useState(null); // null | 'new' | contact object
     const [confirmDel, setConfirmDel] = useState(null);
     const [search, setSearch] = useState('');
+    const [viewMode, setViewMode] = useViewMode('contacts');
 
     const { data: contacts = [], isLoading } = useContacts();
     const { remove } = useContactMutations();
@@ -75,70 +76,85 @@ export function Contacts() {
         (c.phone && c.phone.includes(search))
     );
 
+    const reveal = 'transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100';
+    const initial = (c) => c.name.charAt(0).toUpperCase();
+    const actions = (contact) => (
+        <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
+            <button type="button" aria-label={`Edit ${contact.name}`} title="Edit" onClick={() => setModal(contact)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+                <PencilIcon className="h-4 w-4" />
+            </button>
+            <button type="button" aria-label={`Delete ${contact.name}`} title="Delete" onClick={() => setConfirmDel(contact)} className="flex h-8 w-8 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10">
+                <TrashIcon className="h-4 w-4" />
+            </button>
+        </div>
+    );
+    const details = (contact) => [contact.email, contact.phone].filter(Boolean).join(' · ') || 'No contact details';
+
     return (
-        <div className="space-y-5">
-            {/* Header */}
-            <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                    <h1 className="text-xl font-bold text-neutral-900 dark:text-white">Contacts</h1>
-                    <p className="text-sm mt-0.5 text-neutral-500">Manage people or entities associated with your transactions (For Who)</p>
-                </div>
-                <Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> New Contact</Button>
-            </div>
+        <div className="space-y-6">
+            <PageHeader
+                title="Contacts"
+                subtitle="People and companies you link to transactions"
+                actions={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> New contact</Button>}
+            />
 
-            {/* Search */}
-            {contacts.length > 0 && (
-                <div className="flex items-center gap-2 max-w-sm">
-                    <MagnifyingGlassIcon className="h-4 w-4 flex-shrink-0 text-neutral-400" />
-                    <Input placeholder="Search contacts..." value={search} onChange={e => setSearch(e.target.value)} className="flex-1" />
-                </div>
-            )}
-
-            {/* Contact List */}
             {isLoading ? (
-                <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3">
-                    {Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-2xl" />)}
+                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {Array(6).fill(0).map((_, i) => <Skeleton key={i} className="h-32 rounded-[22px]" />)}
                 </div>
             ) : contacts.length === 0 ? (
-                <EmptyState icon={UsersIcon} title="No contacts yet"
-                    description="Add people or companies to link them to your transactions."
-                    action={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> Add First Contact</Button>} />
-            ) : filteredContacts.length === 0 ? (
-                <div className="text-center py-10 text-neutral-500">No contacts match your search.</div>
+                <Tile>
+                    <EmptyState icon={UsersIcon} title="No contacts yet"
+                        description="Add people or companies to link them to your transactions."
+                        action={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> Add first contact</Button>} />
+                </Tile>
             ) : (
-                <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-                    {filteredContacts.map(contact => (
-                        <div key={contact.id} className="p-5 rounded-2xl relative group flex flex-col bg-white dark:bg-neutral-900 border border-neutral-200 dark:border-neutral-800 shadow-sm focus-within:ring-2 focus-within:ring-primary/20 transition-all hover:bg-neutral-50 dark:hover:bg-neutral-800/50">
-                            <div className="flex items-start justify-between gap-2 mb-3">
-                                <div className="w-10 h-10 rounded-xl flex items-center justify-center flex-shrink-0 bg-primary/10 text-primary dark:bg-primary/20">
-                                    <span className="text-lg font-bold">{contact.name.charAt(0).toUpperCase()}</span>
-                                </div>
-                                <div className="flex gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                                    <button onClick={() => setModal(contact)} className="p-1.5 rounded-lg text-neutral-400 hover:bg-neutral-100 dark:hover:bg-neutral-800 hover:text-neutral-900 dark:hover:text-white transition-colors"><PencilIcon className="h-3.5 w-3.5" /></button>
-                                    <button onClick={() => setConfirmDel(contact)} className="p-1.5 rounded-lg text-neutral-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 transition-colors"><TrashIcon className="h-3.5 w-3.5" /></button>
-                                </div>
-                            </div>
-
-                            <h3 className="font-semibold text-base mb-1 text-neutral-900 dark:text-white">{contact.name}</h3>
-
-                            <div className="space-y-1.5 mt-auto pt-2 text-sm text-neutral-500">
-                                {contact.email && (
-                                    <div className="flex items-center gap-2 truncate" title={contact.email}>
-                                        <EnvelopeIcon className="h-3.5 w-3.5 flex-shrink-0 opacity-70" /> {contact.email}
+                <Panel
+                    title={`${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'}`}
+                    subtitle="Used in the “For who” field of a transaction"
+                    actions={<ViewToggle value={viewMode} onChange={setViewMode} />}
+                >
+                    <div className="mb-3 sm:max-w-sm">
+                        <Input placeholder="Search name, email or phone" value={search} onChange={e => setSearch(e.target.value)} startContent={<MagnifyingGlassIcon className="h-4 w-4 text-muted-foreground" />} aria-label="Search contacts" />
+                    </div>
+                    {filteredContacts.length === 0 ? (
+                        <Tile><p className="py-6 text-center text-sm text-muted-foreground">No contacts match “{search}”.</p></Tile>
+                    ) : viewMode === 'list' ? (
+                        <Tile className="!p-0 overflow-hidden">
+                            <ul className="divide-y divide-border">
+                                {filteredContacts.map(contact => (
+                                    <li key={contact.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:px-5">
+                                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">{initial(contact)}</span>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="truncate font-medium">{contact.name}</p>
+                                            <p className="truncate text-xs text-muted-foreground">{details(contact)}</p>
+                                        </div>
+                                        {actions(contact)}
+                                    </li>
+                                ))}
+                            </ul>
+                        </Tile>
+                    ) : (
+                        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                            {filteredContacts.map(contact => (
+                                <Tile key={contact.id} className="group flex flex-col gap-4">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="flex min-w-0 items-center gap-3">
+                                            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-3 font-semibold text-primary">{initial(contact)}</span>
+                                            <h3 className="truncate font-medium">{contact.name}</h3>
+                                        </div>
+                                        {actions(contact)}
                                     </div>
-                                )}
-                                {contact.phone && (
-                                    <div className="flex items-center gap-2 truncate">
-                                        <PhoneIcon className="h-3.5 w-3.5 flex-shrink-0 opacity-70" /> {contact.phone}
+                                    <div className="mt-auto space-y-1 text-sm text-muted-foreground">
+                                        {contact.email && <p className="flex items-center gap-2 truncate" title={contact.email}><EnvelopeIcon className="h-4 w-4 shrink-0" />{contact.email}</p>}
+                                        {contact.phone && <p className="flex items-center gap-2 truncate"><PhoneIcon className="h-4 w-4 shrink-0" />{contact.phone}</p>}
+                                        {!contact.email && !contact.phone && <p className="text-xs">No contact details</p>}
                                     </div>
-                                )}
-                                {!contact.email && !contact.phone && (
-                                    <div className="text-xs opacity-50 italic">No contact details</div>
-                                )}
-                            </div>
+                                </Tile>
+                            ))}
                         </div>
-                    ))}
-                </div>
+                    )}
+                </Panel>
             )}
 
             {modal && (

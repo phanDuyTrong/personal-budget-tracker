@@ -14,7 +14,7 @@ function AuthLayout({ title, subtitle, children }) {
 
     if (!isReady) {
         return (
-            <div className="min-h-screen flex items-center justify-center bg-neutral-50 dark:bg-neutral-950">
+            <div className="min-h-screen flex items-center justify-center bg-background">
                 <div className="h-8 w-8 animate-spin rounded-full border-4 border-primary border-t-transparent" />
             </div>
         );
@@ -26,24 +26,21 @@ function AuthLayout({ title, subtitle, children }) {
     }
 
     return (
-        <div className="min-h-screen flex items-center justify-center p-6 bg-neutral-50 dark:bg-neutral-950 relative overflow-hidden">
-            <div className="absolute top-[-10%] left-[-10%] w-[40%] h-[40%] bg-primary/20 rounded-full blur-[120px] animate-pulse" />
-            <div className="absolute bottom-[-10%] right-[-10%] w-[40%] h-[40%] bg-secondary/20 rounded-full blur-[120px] animate-pulse" />
-            
+        <div className="min-h-screen flex items-center justify-center p-6 bg-background relative overflow-hidden">
             <div className="w-full max-w-md relative z-10 space-y-8">
                 <div className="text-center space-y-4">
-                    <div className="w-16 h-16 rounded-[2rem] flex items-center justify-center text-white font-black text-3xl mx-auto bg-primary shadow-2xl shadow-primary/40 rotate-12 hover:rotate-0 transition-transform duration-500">
-                        B
+                    <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-foreground">
+                        <span className="h-3.5 w-3.5 rounded-full bg-primary" />
                     </div>
                     <div className="space-y-1">
-                        <h1 className="text-3xl font-black text-neutral-900 dark:text-white tracking-tight">{title}</h1>
-                        <p className="text-sm font-medium text-neutral-500">{subtitle}</p>
+                        <h1 className="text-3xl font-semibold text-foreground tracking-tight">{title}</h1>
+                        <p className="text-sm font-medium text-muted-foreground">{subtitle}</p>
                     </div>
                 </div>
-                <Card className="glass-card backdrop-blur-2xl p-8 rounded-[2.5rem] shadow-2xl">
+                <Card className="rounded-[28px] p-6 sm:p-8">
                     {children}
                 </Card>
-                <div className="flex items-center justify-center gap-2 text-xs font-semibold text-neutral-500">
+                <div className="flex items-center justify-center gap-2 text-xs text-muted-foreground">
                     <ShieldCheckIcon className="h-4 w-4" />
                     {t('auth.secure')}
                 </div>
@@ -95,7 +92,7 @@ export function Login() {
                     variant="flat"
                     className="font-bold"
                     endContent={
-                        <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? t('auth.hidePassword') : t('auth.showPassword')} className="text-neutral-400 hover:text-neutral-600 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
+                        <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? t('auth.hidePassword') : t('auth.showPassword')} className="text-muted-foreground hover:text-foreground rounded-md focus-visible:outline-2 focus-visible:outline-primary">
                             {showPw ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
                         </button>
                     }
@@ -107,15 +104,15 @@ export function Login() {
                     type="submit" 
                     isLoading={loading}
                     color="primary"
-                    className="w-full font-black text-lg py-7 rounded-2xl shadow-xl shadow-primary/20"
+                    className="w-full font-semibold text-lg py-7 rounded-2xl shadow-xl shadow-primary/20"
                 >
                     {t('auth.signIn')}
                 </Button>
             </form>
-            <div className="pt-6 border-t border-white/20 dark:border-neutral-800/20 mt-6">
-                <p className="text-center text-sm font-medium text-neutral-500">
+            <div className="pt-6 border-t border-border mt-6">
+                <p className="text-center text-sm font-medium text-muted-foreground">
                     {t('auth.noAccount')}{' '}
-                    <Link to="/register" className="font-black text-primary hover:underline">{t('auth.register')}</Link>
+                    <Link to="/register" className="font-semibold text-primary hover:underline">{t('auth.register')}</Link>
                 </p>
             </div>
         </AuthLayout>
@@ -176,7 +173,7 @@ export function Register() {
                     variant="flat"
                     className="font-bold"
                     endContent={
-                        <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? t('auth.hidePassword') : t('auth.showPassword')} className="text-neutral-400 hover:text-neutral-600 rounded-md focus-visible:outline-2 focus-visible:outline-primary">
+                        <button type="button" onClick={() => setShowPw(s => !s)} aria-label={showPw ? t('auth.hidePassword') : t('auth.showPassword')} className="text-muted-foreground hover:text-foreground rounded-md focus-visible:outline-2 focus-visible:outline-primary">
                             {showPw ? <EyeSlashIcon className="h-5 w-5" /> : <EyeIcon className="h-5 w-5" />}
                         </button>
                     }
@@ -187,15 +184,15 @@ export function Register() {
                     type="submit" 
                     isLoading={loading}
                     color="primary"
-                    className="w-full font-black text-lg py-7 rounded-2xl shadow-xl shadow-primary/20"
+                    className="w-full font-semibold text-lg py-7 rounded-2xl shadow-xl shadow-primary/20"
                 >
                     {t('auth.createAccount')}
                 </Button>
             </form>
-            <div className="pt-6 border-t border-white/20 dark:border-neutral-800/20 mt-6">
-                <p className="text-center text-sm font-medium text-neutral-500">
+            <div className="pt-6 border-t border-border mt-6">
+                <p className="text-center text-sm font-medium text-muted-foreground">
                     {t('auth.hasAccount')}{' '}
-                    <Link to="/login" className="font-black text-primary hover:underline">{t('auth.signIn')}</Link>
+                    <Link to="/login" className="font-semibold text-primary hover:underline">{t('auth.signIn')}</Link>
                 </p>
             </div>
         </AuthLayout>

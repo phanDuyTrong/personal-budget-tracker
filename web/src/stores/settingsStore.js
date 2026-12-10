@@ -20,6 +20,21 @@ export function applyAccentColor(color) {
     root.setProperty('--chart-1', color);
 }
 
+// Radix Colors neutral scales (index.css maps --n-1..12 from html[data-gray]).
+export const GRAY_SCALES = [
+    { value: 'gray', name: 'Gray' },
+    { value: 'mauve', name: 'Mauve' },
+    { value: 'slate', name: 'Slate' },
+    { value: 'sage', name: 'Sage' },
+    { value: 'olive', name: 'Olive' },
+    { value: 'sand', name: 'Sand' },
+];
+
+export function applyGrayScale(scale) {
+    const valid = GRAY_SCALES.some((g) => g.value === scale);
+    document.documentElement.dataset.gray = valid ? scale : 'gray';
+}
+
 export function applyTheme(theme) {
     const html = document.documentElement;
     if (theme === 'dark') {
@@ -46,6 +61,9 @@ export const useSettingsStore = create(
             hideBalances: false,
             walletOrder: [],
             budgetOrder: [],
+            viewModes: {},
+            grayScale: 'gray',
+            sidebarCollapsed: false,
             setLanguage: (language) => set({ language }),
             setCurrency: (currency) => set({ currency }),
             setExchangeRate: (exchangeRate) => set({ exchangeRate }),
@@ -54,6 +72,9 @@ export const useSettingsStore = create(
             setHideBalances: (hideBalances) => set({ hideBalances }),
             setWalletOrder: (walletOrder) => set({ walletOrder }),
             setBudgetOrder: (budgetOrder) => set({ budgetOrder }),
+            setSidebarCollapsed: (sidebarCollapsed) => set({ sidebarCollapsed }),
+            setGrayScale: (grayScale) => { applyGrayScale(grayScale); set({ grayScale }); },
+            setViewMode: (page, mode) => set((s) => ({ viewModes: { ...s.viewModes, [page]: mode } })),
         }),
         { name: 'bm-settings' }
     )

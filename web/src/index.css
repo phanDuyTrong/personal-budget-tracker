@@ -1,4 +1,20 @@
 @import "tailwindcss";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
+@import "@radix-ui/colors/gray.css";
+@import "@radix-ui/colors/mauve.css";
+@import "@radix-ui/colors/slate.css";
+@import "@radix-ui/colors/sage.css";
+@import "@radix-ui/colors/olive.css";
+@import "@radix-ui/colors/sand.css";
+@import "@radix-ui/colors/gray-dark.css";
+@import "@radix-ui/colors/mauve-dark.css";
+@import "@radix-ui/colors/slate-dark.css";
+@import "@radix-ui/colors/sage-dark.css";
+@import "@radix-ui/colors/olive-dark.css";
+@import "@radix-ui/colors/sand-dark.css";
 
 @custom-variant dark (.dark &);
 
@@ -7,28 +23,41 @@
    text-muted-foreground, border-border…) and charts through
    var(--chart-N). applyAccentColor() overrides --primary/--ring/--chart-1. */
 :root {
-  --radius: 0.75rem;
-  --background: #fafafa;
-  --foreground: #171717;
+  --radius: 1rem;
+  --background: color-mix(in oklab, var(--n-2) 50%, var(--n-3));
+  /* panel: the grey tray that groups white cards (reference: dashboard v2) */
+  --panel: var(--n-4);
+  /* inverse: the dark highlight card */
+  --inverse: #2b1c14;
+  --inverse-foreground: #fafafa;
+  --chart-muted: #e3dcd2;
+  /* field: input/select surface; raised: selected segment in a muted track */
+  --field: #ffffff;
+  --raised: #ffffff;
+  /* secondary / tertiary accent: lighter steps of --primary, so they follow
+     the user's accent colour */
+  --primary-2: color-mix(in oklab, var(--primary) 55%, #ffffff);
+  --primary-3: color-mix(in oklab, var(--primary) 22%, #ffffff);
+  --foreground: var(--n-12);
   --card: #ffffff;
-  --card-foreground: #171717;
+  --card-foreground: var(--n-12);
   --popover: #ffffff;
-  --popover-foreground: #171717;
+  --popover-foreground: var(--n-12);
   --primary: #ff5722;
   --primary-foreground: #ffffff;
-  --secondary: #f5f5f5;
-  --secondary-foreground: #171717;
-  --muted: #f5f5f5;
-  --muted-foreground: #525252;
-  --accent: #f5f5f5;
-  --accent-foreground: #171717;
+  --secondary: var(--n-3);
+  --secondary-foreground: var(--n-12);
+  --muted: var(--n-3);
+  --muted-foreground: var(--n-11);
+  --accent: var(--n-3);
+  --accent-foreground: var(--n-12);
   --destructive: #ef4444;
   --destructive-foreground: #ffffff;
   --success: #22c55e;
   --success-foreground: #ffffff;
   --warning: #f59e0b;
-  --border: #e5e5e5;
-  --input: #e5e5e5;
+  --border: var(--n-5);
+  --input: var(--n-6);
   --ring: #ff5722;
   --chart-1: var(--primary);
   --chart-2: #22c55e;
@@ -38,20 +67,114 @@
 }
 
 :is(.dark, [data-theme="dark"]) {
-  --background: #0a0a0a;
-  --foreground: #fafafa;
-  --card: #171717;
-  --card-foreground: #fafafa;
-  --popover: #171717;
-  --popover-foreground: #fafafa;
-  --secondary: #262626;
-  --secondary-foreground: #fafafa;
-  --muted: #262626;
-  --muted-foreground: #a3a3a3;
-  --accent: #262626;
-  --accent-foreground: #fafafa;
-  --border: #262626;
-  --input: #262626;
+  --background: color-mix(in oklab, var(--n-1) 55%, #000);
+  --panel: var(--n-2);
+  --inverse: #4a2a18;
+  --chart-muted: #4a423a;
+  --field: var(--n-5);
+  --raised: var(--n-7);
+  --foreground: var(--n-12);
+  --card: var(--n-3);
+  --card-foreground: var(--n-12);
+  --popover: var(--n-3);
+  --popover-foreground: var(--n-12);
+  --secondary: var(--n-5);
+  --secondary-foreground: var(--n-12);
+  --muted: var(--n-5);
+  --muted-foreground: var(--n-11);
+  --accent: var(--n-6);
+  --accent-foreground: var(--n-12);
+  --border: var(--n-6);
+  --input: var(--n-7);
+  /* lighter steps of the accent, blended toward the card colour */
+  --primary-2: color-mix(in oklab, var(--primary) 62%, var(--card));
+  --primary-3: color-mix(in oklab, var(--primary) 30%, var(--card));
+}
+
+/* Neutral scale: Radix gray family chosen in Settings (html[data-gray]). Steps flip with .dark. */
+:root {
+  --n-1: var(--gray-1);
+  --n-2: var(--gray-2);
+  --n-3: var(--gray-3);
+  --n-4: var(--gray-4);
+  --n-5: var(--gray-5);
+  --n-6: var(--gray-6);
+  --n-7: var(--gray-7);
+  --n-8: var(--gray-8);
+  --n-9: var(--gray-9);
+  --n-10: var(--gray-10);
+  --n-11: var(--gray-11);
+  --n-12: var(--gray-12);
+}
+:root[data-gray="mauve"] {
+  --n-1: var(--mauve-1);
+  --n-2: var(--mauve-2);
+  --n-3: var(--mauve-3);
+  --n-4: var(--mauve-4);
+  --n-5: var(--mauve-5);
+  --n-6: var(--mauve-6);
+  --n-7: var(--mauve-7);
+  --n-8: var(--mauve-8);
+  --n-9: var(--mauve-9);
+  --n-10: var(--mauve-10);
+  --n-11: var(--mauve-11);
+  --n-12: var(--mauve-12);
+}
+:root[data-gray="slate"] {
+  --n-1: var(--slate-1);
+  --n-2: var(--slate-2);
+  --n-3: var(--slate-3);
+  --n-4: var(--slate-4);
+  --n-5: var(--slate-5);
+  --n-6: var(--slate-6);
+  --n-7: var(--slate-7);
+  --n-8: var(--slate-8);
+  --n-9: var(--slate-9);
+  --n-10: var(--slate-10);
+  --n-11: var(--slate-11);
+  --n-12: var(--slate-12);
+}
+:root[data-gray="sage"] {
+  --n-1: var(--sage-1);
+  --n-2: var(--sage-2);
+  --n-3: var(--sage-3);
+  --n-4: var(--sage-4);
+  --n-5: var(--sage-5);
+  --n-6: var(--sage-6);
+  --n-7: var(--sage-7);
+  --n-8: var(--sage-8);
+  --n-9: var(--sage-9);
+  --n-10: var(--sage-10);
+  --n-11: var(--sage-11);
+  --n-12: var(--sage-12);
+}
+:root[data-gray="olive"] {
+  --n-1: var(--olive-1);
+  --n-2: var(--olive-2);
+  --n-3: var(--olive-3);
+  --n-4: var(--olive-4);
+  --n-5: var(--olive-5);
+  --n-6: var(--olive-6);
+  --n-7: var(--olive-7);
+  --n-8: var(--olive-8);
+  --n-9: var(--olive-9);
+  --n-10: var(--olive-10);
+  --n-11: var(--olive-11);
+  --n-12: var(--olive-12);
+}
+:root[data-gray="sand"] {
+  --n-1: var(--sand-1);
+  --n-2: var(--sand-2);
+  --n-3: var(--sand-3);
+  --n-4: var(--sand-4);
+  --n-5: var(--sand-5);
+  --n-6: var(--sand-6);
+  --n-7: var(--sand-7);
+  --n-8: var(--sand-8);
+  --n-9: var(--sand-9);
+  --n-10: var(--sand-10);
+  --n-11: var(--sand-11);
+  --n-12: var(--sand-12);
 }
 
 @theme inline {
@@ -59,6 +182,17 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --font-sans: 'Be Vietnam Pro', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --color-panel: var(--panel);
+  --color-inverse: var(--inverse);
+  --color-inverse-foreground: var(--inverse-foreground);
+  --color-chart-muted: var(--chart-muted);
+  --color-field: var(--field);
+  --color-primary-2: var(--primary-2);
+  --color-primary-3: var(--primary-3);
+  --color-raised: var(--raised);
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -97,7 +231,7 @@
 
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+  font-family: var(--font-sans);
   @apply bg-background text-foreground antialiased;
 }
 
@@ -106,7 +240,7 @@ body {
    instead of bg-white/60 dark:bg-neutral-900/60 for reliable dark mode
    ─────────────────────────────────────────────────────────────────── */
 .glass-card {
-  @apply bg-card border border-border;
+  @apply bg-card;
 }
 
 /* ── Modal / Toast glass ─────────────────────────────────────────── */
@@ -143,3 +277,46 @@ body {
 ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
 .hide-scrollbar::-webkit-scrollbar { display: none; }
 .hide-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+/* iOS Safari zooms into any focused field under 16px; keep fields at 16px on phones. */
+@media (max-width: 639px) {
+  input, select, textarea { font-size: 16px !important; }
+}
+
+/* Bottom sheet entrance (modals and pickers on phones) */
+@keyframes sheet-in { from { transform: translateY(100%); } }
+.sheet-in { animation: sheet-in 0.24s cubic-bezier(0.2, 0.8, 0.2, 1); }
+@media (prefers-reduced-motion: reduce) { .sheet-in { animation: none; } }
+
+/* ── Highlight cards: accent-driven "tech" gradient (Net worth, page hero tiles) ── */
+@layer components {
+  .hero-gradient {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #fff;
+    background:
+      radial-gradient(90% 120% at 100% 0%, color-mix(in oklab, var(--primary) 70%, white) 0%, transparent 55%),
+      radial-gradient(70% 90% at 0% 100%, color-mix(in oklab, var(--primary) 60%, #3b0764) 0%, transparent 60%),
+      linear-gradient(135deg, color-mix(in oklab, var(--primary) 30%, #07070b) 0%, color-mix(in oklab, var(--primary) 70%, #0b0b12) 60%, var(--primary) 100%);
+  }
+  .hero-gradient::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    opacity: 0.22;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.35) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.35) 1px, transparent 1px);
+    background-size: 26px 26px;
+    mask-image: radial-gradient(ellipse 70% 80% at 85% 10%, #000 20%, transparent 75%);
+  }
+
+  /* Progress fill: soft gradient from a lighter tint to the tone, with a faint glow. Set --bar. */
+  .bar-fill {
+    background-image: linear-gradient(90deg, color-mix(in oklab, var(--bar) 50%, white), var(--bar));
+    box-shadow: 0 0 10px -2px color-mix(in oklab, var(--bar) 55%, transparent);
+  }
+}

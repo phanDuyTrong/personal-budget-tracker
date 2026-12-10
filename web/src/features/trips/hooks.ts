@@ -46,6 +46,19 @@ export const useTripTransactions = (tripId: string | null | undefined) => useQue
     },
 });
 
+// trips.emoji comes from migration 20261210000000. Until it is applied, PostgREST rejects the
+// unknown column (PGRST204): save the trip without it and flag the result so the UI can say so.
+export async function withOptionalEmoji(row: any, emoji: string | undefined, run: (r: any) => PromiseLike<{ data: any; error: any }>) {
+    const first = await run({ ...row, emoji: emoji || null });
+    if (!first.error) return first.data;
+    if (first.error?.code === 'PGRST204' && /emoji/.test(first.error?.message || '')) {
+        const retry = await run(row);
+        if (retry.error) throw retry.error;
+        return { ...retry.data, _emojiSkipped: Boolean(emoji) };
+    }
+    throw first.error;
+}
+
 export const useTripMutations = () => {
     const qc = useQueryClient();
     const inv = () => {
@@ -57,25 +70,25 @@ export const useTripMutations = () => {
     const create = useMutation({
         mutationFn: async (d: any) => {
             const user = await getRequiredUser('You must be signed in to create a trip.');
-            const { data, error } = await supabase.from('trips').insert({ 
-                user_id: user.id, 
-                name: d.name,
-                destination: d.destination || null,
-                start_date: d.startDate, 
-                end_date: d.endDate 
-            }).select().single();
-            if (error) throw error; return data;
-        }, onSuccess: inv,
-    });
-    const update = useMutation({
-        mutationFn: async ({ id, ...d }: any) => {
-            const { data, error } = await supabase.from('trips').update({
+            const row: any = {
+                user_id: user.id,
                 name: d.name,
                 destination: d.destination || null,
                 start_date: d.startDate,
                 end_date: d.endDate,
-            }).eq('id', id).select().single();
-            if (error) throw error; return data;
+            };
+            return withOptionalEmoji(row, d.emoji, (r) => supabase.from('trips').insert(r).select().single());
+        }, onSuccess: inv,
+    });
+    const update = useMutation({
+        mutationFn: async ({ id, ...d }: any) => {
+            const row: any = {
+                name: d.name,
+                destination: d.destination || null,
+                start_date: d.startDate,
+                end_date: d.endDate,
+            };
+            return withOptionalEmoji(row, d.emoji, (r) => supabase.from('trips').update(r).eq('id', id).select().single());
         }, onSuccess: inv,
     });
     const remove = useMutation({
