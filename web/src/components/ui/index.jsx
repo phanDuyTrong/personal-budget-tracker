@@ -21,6 +21,7 @@ import {
     Chip,
     Tabs,
     Tab,
+    TONE_VAR,
 } from "@/components/ui/compat";
 import { Squares2X2Icon, ListBulletIcon } from '@heroicons/react/24/outline';
 
@@ -346,7 +347,7 @@ export function Panel({ title, subtitle, actions, children, className = '' }) {
 export function Tile({ children, className = '', inverse = false, ...rest }) {
     return (
         <div
-            className={`rounded-[22px] p-4 sm:p-5 ${inverse ? 'bg-inverse text-inverse-foreground' : 'bg-card text-card-foreground'} ${className}`}
+            className={`rounded-[22px] p-4 sm:p-5 ${inverse ? 'hero-gradient' : 'bg-card text-card-foreground'} ${className}`}
             {...rest}
         >
             {children}
@@ -413,14 +414,13 @@ export function ViewToggle({ value, onChange, className = 'bg-card' }) {
 }
 
 // ── RingProgress: donut-style progress with a soft gradient stroke ──
-const RING_TONE = { primary: 'var(--primary)', warning: 'var(--warning)', danger: 'var(--destructive)' };
 
 export function RingProgress({ value = 0, size = 44, stroke = 5, tone = 'primary', marker, label, children }) {
     const id = 'ring' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
     const r = (size - stroke) / 2;
     const c = 2 * Math.PI * r;
     const pct = Math.max(0, Math.min(Number(value) || 0, 100));
-    const color = RING_TONE[tone] || RING_TONE.primary;
+    const color = TONE_VAR[tone] || TONE_VAR.primary;
     const angle = typeof marker === 'number' ? (Math.max(0, Math.min(marker, 100)) / 100) * 2 * Math.PI : null;
     return (
         <div

@@ -23,6 +23,8 @@ import {
     ArrowRightOnRectangleIcon,
     PlusIcon,
     UsersIcon,
+    ChevronDoubleLeftIcon,
+    ChevronDoubleRightIcon,
 } from '@heroicons/react/24/outline';
 
 const navItems = [
@@ -40,14 +42,16 @@ const navItems = [
 
 const mobileTabs = ['dashboard', 'transactions', 'wallets'];
 
-function NavItem({ item, label, onClick }) {
+function NavItem({ item, label, onClick, collapsed = false }) {
     return (
         <NavLink
             to={item.path}
             end={item.path === '/'}
             onClick={onClick}
+            title={collapsed ? label : undefined}
+            aria-label={collapsed ? label : undefined}
             className={({ isActive }) =>
-                `group flex items-center gap-3 rounded-full p-1.5 pr-4 text-sm transition-colors ${
+                `group flex items-center gap-3 rounded-full p-1.5 text-sm transition-colors ${collapsed ? 'justify-center' : 'pr-4'} ${
                     isActive ? 'bg-card font-medium text-foreground shadow-[0_1px_2px_rgba(0,0,0,0.04)]' : 'text-muted-foreground hover:bg-card/60 hover:text-foreground'
                 }`
             }
@@ -61,7 +65,7 @@ function NavItem({ item, label, onClick }) {
                     >
                         <item.icon className="h-4 w-4" />
                     </span>
-                    {label}
+                    {!collapsed && label}
                 </>
             )}
         </NavLink>
@@ -86,7 +90,7 @@ export function AppShell() {
     const t = useT();
     const navigate = useNavigate();
     const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
-    const { theme, setTheme } = useSettingsStore();
+    const { theme, setTheme, sidebarCollapsed: collapsed, setSidebarCollapsed } = useSettingsStore();
     const { user, clearAuth } = useAuthStore();
 
     const toggleTheme = () => setTheme(theme === 'dark' ? 'light' : 'dark');
@@ -107,26 +111,36 @@ export function AppShell() {
     return (
         <div className="flex h-[100dvh] bg-background text-foreground overflow-hidden">
             {/* Sidebar (tablet and up) */}
-            <aside className="hidden md:flex w-60 shrink-0 flex-col px-4 py-6">
-                <div className="flex items-center gap-2.5 px-2">
-                    <div className="flex h-9 w-9 items-center justify-center rounded-full bg-foreground text-background">
+            <aside className={`hidden shrink-0 flex-col py-6 transition-[width] duration-200 md:flex ${collapsed ? 'w-[76px] px-3' : 'w-60 px-4'}`}>
+                <div className={`flex items-center gap-2.5 ${collapsed ? 'flex-col' : 'px-2'}`}>
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-foreground text-background">
                         <span className="h-2.5 w-2.5 rounded-full bg-primary" />
                     </div>
-                    <span className="text-lg font-semibold tracking-tight">Budgetify</span>
+                    {!collapsed && <span className="text-lg font-semibold tracking-tight">Budgetify</span>}
+                    <button
+                        type="button"
+                        onClick={() => setSidebarCollapsed(!collapsed)}
+                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        aria-expanded={!collapsed}
+                        className={`flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground ${collapsed ? 'mt-1' : 'ml-auto'}`}
+                    >
+                        {collapsed ? <ChevronDoubleRightIcon className="h-4 w-4" /> : <ChevronDoubleLeftIcon className="h-4 w-4" />}
+                    </button>
                 </div>
 
-                <nav className="mt-8 flex-1 space-y-1 overflow-y-auto" aria-label="Main">
+                <nav className={`flex-1 space-y-1 overflow-y-auto ${collapsed ? 'mt-5' : 'mt-8'}`} aria-label="Main">
                     {navItems.map((item) => (
-                        <NavItem key={item.path} item={item} label={t(`nav.${item.name}`)} />
+                        <NavItem key={item.path} item={item} label={t(`nav.${item.name}`)} collapsed={collapsed} />
                     ))}
                 </nav>
 
                 <div className="mt-4 space-y-3">
-                    <div className="flex items-center gap-2.5 rounded-full bg-card p-1.5 pr-3">
+                    <div className={`flex items-center gap-2.5 rounded-full bg-card p-1.5 ${collapsed ? 'justify-center' : 'pr-3'}`} title={collapsed ? (user?.email || 'User') : undefined}>
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">{initial}</span>
-                        <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || 'User'}</p>
+                        {!collapsed && <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || 'User'}</p>}
                     </div>
-                    <div className="flex gap-2">
+                    <div className={`flex gap-2 ${collapsed ? 'flex-col items-center' : ''}`}>
                         <RoundButton label={themeLabel} onClick={toggleTheme}>
                             {theme === 'dark' ? <SunIcon className="h-5 w-5" /> : <MoonIcon className="h-5 w-5" />}
                         </RoundButton>

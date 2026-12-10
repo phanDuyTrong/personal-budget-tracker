@@ -1,3 +1,4 @@
+import { Progress } from "@/components/ui/compat";
 import React, { useState, useMemo } from 'react';
 import { useDashboardKPIs, useBudgetHealth, useTopCategories, useTrend } from '@/features/dashboard/hooks';
 import { summarizeOverallBudget } from '@/features/dashboard/money';
@@ -162,10 +163,10 @@ function BudgetHealthModal({
                     <div className="space-y-3 min-w-0">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Budget list</p>
+                                <p className="text-sm font-medium text-foreground">Budget list</p>
                                 <p className="text-sm text-muted-foreground">{format(new Date(year, month, 1), 'MMMM yyyy')}</p>
                             </div>
-                            <Chip size="sm" variant="flat" className="font-semibold uppercase">
+                            <Chip size="sm" variant="flat">
                                 {sortedBudgets.length} items
                             </Chip>
                         </div>
@@ -181,48 +182,36 @@ function BudgetHealthModal({
                                 description="Pick a different month or year to inspect budget usage."
                             />
                         ) : (
-                            <div className="max-h-[60vh] space-y-3 overflow-auto pr-1">
+                            <div className="max-h-[60vh] space-y-2 overflow-auto pr-1">
                                 {sortedBudgets.map((budget) => {
-                                    const percent = Math.min(Number(budget.percentage || 0), 100);
                                     const isSelected = budget.id === selectedBudgetId;
                                     return (
                                         <button
                                             key={budget.id}
                                             type="button"
                                             onClick={() => setSelectedBudgetId(budget.id)}
-                                            className={`w-full rounded-3xl border p-4 text-left transition ${
+                                            className={`w-full rounded-2xl p-3 text-left ring-1 transition ${
                                                 isSelected
-                                                    ? 'border-primary bg-primary/5 shadow-sm'
-                                                    : 'border-transparent bg-muted hover:border-primary/30'
+                                                    ? 'bg-card ring-primary/60 shadow-sm'
+                                                    : 'bg-muted ring-transparent hover:ring-border'
                                             }`}
                                         >
-                                            <div className="flex items-start justify-between gap-4">
-                                                <div>
-                                                    <p className="text-base font-semibold text-foreground">
-                                                        {budget.category?.name || 'Unknown'}
-                                                    </p>
-                                                    <p className="text-xs font-semibold text-muted-foreground">
-                                                        {Number(budget.percentage || 0).toFixed(0)}% utilized
+                                            <div className="flex items-center gap-3">
+                                                <RingProgress
+                                                    size={52}
+                                                    stroke={6}
+                                                    value={Number(budget.percentage || 0)}
+                                                    tone={budget.percentage > 90 ? 'danger' : budget.percentage > 75 ? 'warning' : 'success'}
+                                                    label={`${budget.category?.name} budget used`}
+                                                >
+                                                    <span className="text-[11px] font-semibold tabular-nums">{Number(budget.percentage || 0).toFixed(0)}%</span>
+                                                </RingProgress>
+                                                <div className="min-w-0 flex-1">
+                                                    <p className="truncate font-medium text-foreground">{budget.category?.name || 'Unknown'}</p>
+                                                    <p className="truncate text-xs tabular-nums text-muted-foreground">
+                                                        <span className="font-medium text-foreground">{formatAmount(budget.spent)}</span> / {formatAmount(budget.amount)}
                                                     </p>
                                                 </div>
-                                                <div className="text-right">
-                                                    <p className="text-sm font-semibold tabular-nums text-foreground">
-                                                        {formatAmount(budget.spent)}
-                                                    </p>
-                                                    <p className="text-xs font-bold text-muted-foreground">/ {formatAmount(budget.amount)}</p>
-                                                </div>
-                                            </div>
-                                            <div className="mt-3 h-2 overflow-hidden rounded-full bg-muted">
-                                                <div
-                                                    className={`h-full rounded-full ${
-                                                        budget.percentage > 90
-                                                            ? 'bg-danger'
-                                                            : budget.percentage > 75
-                                                                ? 'bg-warning'
-                                                                : 'bg-primary'
-                                                    }`}
-                                                    style={{ width: `${percent}%` }}
-                                                />
                                             </div>
                                         </button>
                                     );
@@ -232,9 +221,21 @@ function BudgetHealthModal({
                     </div>
 
                     <div className="space-y-4 min-w-0">
-                        <div className="flex flex-col gap-3 rounded-3xl bg-muted p-4 sm:flex-row sm:items-start sm:justify-between">
+                        <div className="flex flex-col gap-3 rounded-3xl bg-muted p-4 sm:flex-row sm:items-center sm:justify-between">
+                            <div className="flex items-center gap-4">
+                            {selectedBudget && (
+                                <RingProgress
+                                    size={76}
+                                    stroke={8}
+                                    value={Number(selectedBudget.percentage || 0)}
+                                    tone={selectedBudget.percentage > 90 ? 'danger' : selectedBudget.percentage > 75 ? 'warning' : 'success'}
+                                    label="Selected budget used"
+                                >
+                                    <span className="text-sm font-semibold tabular-nums">{Number(selectedBudget.percentage || 0).toFixed(0)}%</span>
+                                </RingProgress>
+                            )}
                             <div>
-                                <p className="text-xs font-semibold uppercase tracking-[0.2em] text-muted-foreground">Selected budget</p>
+                                <p className="text-xs text-muted-foreground">Selected budget</p>
                                 <h3 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
                                     {selectedLabel}
                                 </h3>
@@ -243,6 +244,7 @@ function BudgetHealthModal({
                                         ? `${formatAmount(selectedBudget.spent)} spent of ${formatAmount(selectedBudget.amount)}`
                                         : 'Choose a budget to inspect its transactions.'}
                                 </p>
+                            </div>
                             </div>
                             {selectedBudget && (
                                 <Button
@@ -330,7 +332,7 @@ function BudgetHealthModal({
     );
 }
 
-function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color, inverse = false, loading }) {
+function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color, fill, inverse = false, loading }) {
     return (
         <Tile inverse={inverse} className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -347,7 +349,7 @@ function StatTile({ icon: Icon, label, value, delta, good, trend, dataKey, color
                     <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight" title={value}>{value}</p>
                 )}
             </div>
-            <Sparkline data={trend} dataKey={dataKey} color={color} />
+            <Sparkline data={trend} dataKey={dataKey} color={color} fill={fill} />
         </Tile>
     );
 }
@@ -368,26 +370,7 @@ function MiniStat({ icon: Icon, label, value, note, loading }) {
 // Net worth hero: its own card with a gradient derived from the chosen accent.
 function NetWorthCard({ value, walletCount, trend, loading, onOpen }) {
     return (
-        <section
-            className="relative isolate overflow-hidden rounded-[28px] p-5 text-white sm:p-6"
-            style={{
-                background: [
-                    'radial-gradient(90% 120% at 100% 0%, color-mix(in oklab, var(--primary) 70%, white) 0%, transparent 55%)',
-                    'radial-gradient(70% 90% at 0% 100%, color-mix(in oklab, var(--primary) 60%, #3b0764) 0%, transparent 60%)',
-                    'linear-gradient(135deg, color-mix(in oklab, var(--primary) 30%, #07070b) 0%, color-mix(in oklab, var(--primary) 70%, #0b0b12) 60%, var(--primary) 100%)',
-                ].join(', '),
-            }}
-        >
-            <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 -z-10 opacity-25"
-                style={{
-                    backgroundImage: 'linear-gradient(rgba(255,255,255,.35) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.35) 1px, transparent 1px)',
-                    backgroundSize: '26px 26px',
-                    maskImage: 'radial-gradient(ellipse 70% 80% at 85% 10%, #000 20%, transparent 75%)',
-                    WebkitMaskImage: 'radial-gradient(ellipse 70% 80% at 85% 10%, #000 20%, transparent 75%)',
-                }}
-            />
+        <section className="hero-gradient rounded-[28px] p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-2.5">
                     <span className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/20 backdrop-blur-sm">
@@ -583,6 +566,7 @@ export function Dashboard() {
                             trend={trend}
                             dataKey="income"
                             color="var(--primary-2)"
+                            fill="var(--primary)"
                             loading={kpiLoading}
                         />
                         <StatTile
@@ -696,7 +680,7 @@ export function Dashboard() {
                                         size={112}
                                         stroke={11}
                                         value={overallBudget.percentage}
-                                        tone={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'primary'}
+                                        tone={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'success'}
                                         marker={overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 ? overallBudget.elapsedPercentage : undefined}
                                         label="Overall budget used"
                                     >
@@ -730,7 +714,7 @@ export function Dashboard() {
                                                 size={44}
                                                 stroke={5}
                                                 value={b.percentage}
-                                                tone={b.percentage > 90 ? 'danger' : b.percentage > 75 ? 'warning' : 'primary'}
+                                                tone={b.percentage > 90 ? 'danger' : b.percentage > 75 ? 'warning' : 'success'}
                                                 label={`${b.category?.name} budget used`}
                                             >
                                                 <span className="text-[10px] font-semibold tabular-nums">{b.percentage.toFixed(0)}%</span>
@@ -789,9 +773,7 @@ export function Dashboard() {
                                                 <p className="text-sm font-semibold tabular-nums">{hideBalances ? '***' : fmt(Math.abs(cat.total))}</p>
                                                 {share > 0 && (
                                                     <div className="mt-1 flex items-center justify-end gap-2">
-                                                        <div className="h-1.5 w-16 overflow-hidden rounded-full bg-muted">
-                                                            <div className="h-full rounded-full bg-primary-2" style={{ width: `${Math.min(share, 100)}%` }} />
-                                                        </div>
+                                                        <Progress value={Math.min(share, 100)} color="primary" size="sm" className="w-16" aria-label={`${cat.name} share`} />
                                                         <span className="w-8 text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
                                                     </div>
                                                 )}

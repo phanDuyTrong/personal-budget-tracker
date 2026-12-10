@@ -328,7 +328,7 @@ export function Goals() {
                             {fmt(totalSaved)}
                             <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(totalTarget)}</span>
                         </p>
-                        <Progress value={Math.min(totalPct, 100)} color="primary" size="md" className="bg-white/10" aria-label="All goals progress" />
+                        <Progress value={Math.min(totalPct, 100)} color="white" size="md" className="bg-white/15" aria-label="All goals progress" />
                     </Tile>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
                         <p className="text-sm font-medium">Active goals</p>

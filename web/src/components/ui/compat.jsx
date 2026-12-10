@@ -539,7 +539,7 @@ export function Chip({ color = 'default', variant = 'flat', size = 'md', startCo
 }
 
 // ── Progress ──────────────────────────────────────────────────────
-const PROGRESS_COLOR = { primary: 'bg-primary', 'primary-2': 'bg-primary-2', success: 'bg-success', warning: 'bg-warning', danger: 'bg-destructive', default: 'bg-muted-foreground' };
+export const TONE_VAR = { primary: 'var(--primary)', 'primary-2': 'var(--primary-2)', success: 'var(--success)', warning: 'var(--warning)', danger: 'var(--destructive)', default: 'var(--muted-foreground)', white: '#ffffff' };
 export function Progress({ value = 0, maxValue = 100, color = 'primary', size = 'md', className, 'aria-label': ariaLabel }) {
     const pct = Math.max(0, Math.min(100, (Number(value) / Number(maxValue || 100)) * 100));
     return (
@@ -549,9 +549,12 @@ export function Progress({ value = 0, maxValue = 100, color = 'primary', size = 
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(pct)}
-            className={cn('w-full overflow-hidden rounded-full bg-muted', size === 'sm' ? 'h-1.5' : size === 'lg' ? 'h-3' : 'h-2', className)}
+            className={cn('w-full rounded-full bg-foreground/[0.07] p-px', size === 'sm' ? 'h-2' : size === 'lg' ? 'h-3.5' : 'h-2.5', className)}
         >
-            <div className={cn('h-full rounded-full transition-[width]', PROGRESS_COLOR[color] || PROGRESS_COLOR.primary)} style={{ width: `${pct}%` }} />
+            <div
+                className={cn('bar-fill h-full rounded-full transition-[width] duration-500', pct > 0 && 'min-w-1.5')}
+                style={{ width: `${pct}%`, '--bar': TONE_VAR[color] || TONE_VAR.primary }}
+            />
         </div>
     );
 }

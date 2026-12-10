@@ -1,3 +1,4 @@
+import { Progress } from "@/components/ui/compat";
 import React, { useEffect, useState, useMemo } from "react";
 import { format, getMonth, getYear, parseISO } from "date-fns";
 import {
@@ -353,7 +354,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
   const hasExtraDetails =
     !!form.contactId || !!form.tripId || !!form.linkedTransactionId;
   const budgetTone =
-    activeBudgetPercent > 90 ? "bg-destructive" : activeBudgetPercent > 75 ? "bg-warning" : "bg-primary";
+    activeBudgetPercent > 90 ? "danger" : activeBudgetPercent > 75 ? "warning" : "success";
 
   return (
     <Modal
@@ -448,9 +449,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
                 {Number(activeBudget.spent || 0).toLocaleString()} / {Number(activeBudget.amount || 0).toLocaleString()} {sym} · {activeBudgetPercent}%
               </span>
             </div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-foreground/10">
-              <div className={`h-full rounded-full ${budgetTone}`} style={{ width: `${Math.min(activeBudgetPercent, 100)}%` }} />
-            </div>
+            <Progress value={Math.min(activeBudgetPercent, 100)} color={budgetTone} size="sm" className="mt-2" aria-label="Budget used" />
           </div>
         )}
         {hasBudgetOpportunity && (

@@ -1,3 +1,4 @@
+import { Progress } from "@/components/ui/compat";
 import React, { useEffect, useState } from 'react';
 import { 
     PlusIcon, 
@@ -210,9 +211,7 @@ export function Wallets() {
                                         <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
                                             {share > 0 && (
                                                 <>
-                                                    <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                                        <div className="h-full rounded-full bg-primary-2" style={{ width: `${Math.min(share, 100)}%` }} />
-                                                    </div>
+                                                    <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={`${acc.name} share`} />
                                                     <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
                                                 </>
                                             )}
@@ -269,9 +268,7 @@ export function Wallets() {
                                         </p>
                                         {share > 0 && (
                                             <div className="mt-3 flex items-center gap-2">
-                                                <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                                    <div className="h-full rounded-full bg-primary-2" style={{ width: `${Math.min(share, 100)}%` }} />
-                                                </div>
+                                                <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={`${acc.name} share`} />
                                                 <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
                                             </div>
                                         )}

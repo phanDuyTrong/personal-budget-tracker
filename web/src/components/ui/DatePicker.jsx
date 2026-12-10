@@ -1,10 +1,22 @@
 import React, { useState, useMemo } from 'react';
 import { Popover, PopoverTrigger, PopoverContent, useIsMobile } from "@/components/ui/compat";
+import { useSettingsStore } from '@/stores/settingsStore';
 import { ChevronLeftIcon, ChevronRightIcon, CalendarDaysIcon } from '@heroicons/react/24/outline';
 
-const MONTHS = ['Th.1','Th.2','Th.3','Th.4','Th.5','Th.6','Th.7','Th.8','Th.9','Th.10','Th.11','Th.12'];
-const MONTHS_FULL = ['Tháng 1','Tháng 2','Tháng 3','Tháng 4','Tháng 5','Tháng 6','Tháng 7','Tháng 8','Tháng 9','Tháng 10','Tháng 11','Tháng 12'];
-const DAYS = ['T2','T3','T4','T5','T6','T7','CN'];
+const LABELS = {
+    vi: {
+        MONTHS: ['Th.1','Th.2','Th.3','Th.4','Th.5','Th.6','Th.7','Th.8','Th.9','Th.10','Th.11','Th.12'],
+        MONTHS_FULL: ['Tháng 1','Tháng 2','Tháng 3','Tháng 4','Tháng 5','Tháng 6','Tháng 7','Tháng 8','Tháng 9','Tháng 10','Tháng 11','Tháng 12'],
+        DAYS: ['T2','T3','T4','T5','T6','T7','CN'],
+        placeholderText: 'Chọn ngày...',
+    },
+    en: {
+        MONTHS: ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'],
+        MONTHS_FULL: ['January','February','March','April','May','June','July','August','September','October','November','December'],
+        DAYS: ['Mo','Tu','We','Th','Fr','Sa','Su'],
+        placeholderText: 'Pick a date...',
+    },
+};
 
 function parseValue(value) {
     if (!value) return null;
@@ -26,6 +38,8 @@ const HEADER = 52; // nav row height px
 const GRID_H = 252; // grid area height px (month-view reference)
 
 export function DatePicker({ value, onChange, label, error, className = '' }) {
+    const language = useSettingsStore((st) => st.language);
+    const { MONTHS, MONTHS_FULL, DAYS, placeholderText } = LABELS[language] || LABELS.en;
     const parsed = useMemo(() => parseValue(value), [value]);
     const today = new Date();
 
@@ -107,7 +121,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
             <div className={`space-y-1.5 ${className}`}>
                 {label && <label className="text-sm font-medium text-foreground">{label}</label>}
                 <div className="relative flex h-11 w-full items-center rounded-xl border border-input bg-field px-3.5 focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25">
-                    <span className={`pointer-events-none truncate ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>{displayValue || 'Chọn ngày...'}</span>
+                    <span className={`pointer-events-none truncate ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>{displayValue || placeholderText}</span>
                     <CalendarDaysIcon className="pointer-events-none ml-auto h-4 w-4 shrink-0 text-muted-foreground" />
                     <input
                         type="date"
@@ -133,7 +147,7 @@ export function DatePicker({ value, onChange, label, error, className = '' }) {
                         className="w-full flex items-center justify-between gap-2 px-3.5 h-11 rounded-xl border border-input bg-field hover:bg-accent transition-colors text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/30"
                     >
                         <span className={`text-sm font-medium ${displayValue ? 'text-foreground' : 'text-muted-foreground'}`}>
-                            {displayValue || 'Chọn ngày...'}
+                            {displayValue || placeholderText}
                         </span>
                         <CalendarDaysIcon className="h-4 w-4 text-muted-foreground shrink-0" />
                     </button>

@@ -122,22 +122,19 @@ export function TrendChart({ className = '' }) {
             }
         >
             <Tile className="flex flex-1 flex-col">
-                <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
-                    <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted"><ArrowDownLeftIcon className="h-4 w-4" /></span>
-                        <div className="min-w-0">
-                            <p className="text-xs text-muted-foreground">Total income</p>
-                            <p className="text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmtMasked(totals.income)}</p>
+                <div className="grid grid-cols-2 gap-2">
+                    {[
+                        { label: 'Total income', value: totals.income, Icon: ArrowDownLeftIcon, tone: 'bg-success/10 text-success' },
+                        { label: 'Total spent', value: totals.expense, Icon: ArrowUpRightIcon, tone: 'bg-destructive/10 text-destructive' },
+                    ].map(({ label, value, Icon, tone }) => (
+                        <div key={label} className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted/60 p-3">
+                            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}><Icon className="h-4 w-4" /></span>
+                            <div className="min-w-0">
+                                <p className="text-xs text-muted-foreground">{label}</p>
+                                <p className="truncate text-base font-semibold tabular-nums tracking-tight sm:text-xl" title={fmtMasked(value)}>{fmtMasked(value)}</p>
+                            </div>
                         </div>
-                    </div>
-                    <span className="hidden h-9 w-px bg-border sm:block" aria-hidden="true" />
-                    <div className="flex items-center gap-3">
-                        <span className="flex h-9 w-9 items-center justify-center rounded-full bg-muted"><ArrowUpRightIcon className="h-4 w-4" /></span>
-                        <div className="min-w-0">
-                            <p className="text-xs text-muted-foreground">Total spent</p>
-                            <p className="text-lg font-semibold tabular-nums tracking-tight sm:text-xl">{fmtMasked(totals.expense)}</p>
-                        </div>
-                    </div>
+                    ))}
                 </div>
 
                 {isLoading ? (

@@ -1,7 +1,9 @@
 import { useDisclosure } from "@/components/ui/compat";
 import React, { useState, useMemo } from 'react';
 import { useTripsWithCost, useTripTransactions, useTripMutations } from '@/features/trips/hooks';
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useFormatAmount, useT } from '@/hooks/useTranslation';
+import { useSettingsStore } from '@/stores/settingsStore';
+import { vi as viLocale } from 'date-fns/locale';
 import { useWallets } from '@/features/wallets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useContacts } from '@/features/contacts/hooks';
@@ -50,6 +52,36 @@ import {
 import { useToast } from '@/components/ui/useToast';
 import { viFilter } from '@/lib/filters';
 import { toISODate } from '@/lib/date';
+
+// Translations with {n}-style placeholders.
+function useTravelT() {
+    const t = useT();
+    const language = useSettingsStore((st) => st.language);
+    const tf = (key, vars = {}) => String(t(key)).replace(/\{(\w+)\}/g, (_, k) => vars[k] ?? '');
+    const dateLocale = language === 'vi' ? viLocale : undefined;
+    return { t, tf, dateLocale };
+}
+
+const TRIP_EMOJIS = ['✈️', '🏖️', '🏝️', '⛰️', '🏕️', '🏙️', '🚗', '🚆', '🛳️', '🎒', '🍜', '🎡', '🏯', '🗼', '🌸', '❄️'];
+
+// Keep only the last full emoji the user typed (handles flags and skin tones).
+function lastGrapheme(value) {
+    if (!value) return '';
+    if (typeof Intl !== 'undefined' && Intl.Segmenter) {
+        const parts = [...new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(value)];
+        return parts.length ? parts[parts.length - 1].segment : '';
+    }
+    return Array.from(value).slice(-1).join('');
+}
+
+function TripAvatar({ trip, size = 'md' }) {
+    const box = size === 'lg' ? 'h-12 w-12 text-2xl' : size === 'sm' ? 'h-9 w-9 text-lg' : 'h-10 w-10 text-xl';
+    return (
+        <span className={`flex shrink-0 items-center justify-center rounded-full bg-primary-3 leading-none text-primary ${box}`} aria-hidden="true">
+            {trip?.emoji ? trip.emoji : <GlobeAmericasIcon className={size === 'sm' ? 'h-4 w-4' : 'h-5 w-5'} />}
+        </span>
+    );
+}
 
 const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)', 'var(--warning)', 'var(--chart-3)', 'var(--muted-foreground)'];
 
@@ -108,12 +140,13 @@ function collectCategoryAndDescendantIds(categories, selectedId) {
 }
 
 function DonutChart({ data, total, formatAmount }) {
+    const { t } = useTravelT();
     const [activeIndex, setActiveIndex] = useState(0);
     const gid = 'donut' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
     const activeItem = data[activeIndex] || data[0];
 
     if (data.length === 0) {
-        return <EmptyState icon={GlobeAmericasIcon} title="Chưa có chi tiêu" description="Thêm giao dịch và gắn với chuyến đi này." />;
+        return <EmptyState icon={GlobeAmericasIcon} title={t('travel.noSpending')} description={t('travel.noSpendingDesc')} />;
     }
 
     return (
@@ -160,7 +193,7 @@ function DonutChart({ data, total, formatAmount }) {
                 />
                 <div className="pointer-events-none absolute left-1/2 top-1/2 z-10 max-w-[130px] -translate-x-1/2 -translate-y-1/2 text-center">
                     <p className="truncate text-xs font-medium text-muted-foreground">
-                        {activeItem?.name || 'Tổng'}
+                        {activeItem?.name || t('travel.total')}
                     </p>
                     <p className="mt-1 text-lg font-semibold text-foreground">
                         {formatAmount(activeItem?.value || total)}
@@ -191,6 +224,7 @@ function DonutChart({ data, total, formatAmount }) {
 
 // ─── Trip Detail View ───────────────────────────────────────────────────────
 function TripDetailView({ trip, onBack, formatAmount }) {
+    const { t, tf, dateLocale } = useTravelT();
     const { data: transactions = [], isLoading } = useTripTransactions(trip.id);
     const { data: wallets = [] } = useWallets();
     const { data: categoryTree = [] } = useCategories();
@@ -252,11 +286,12 @@ function TripDetailView({ trip, onBack, formatAmount }) {
         return { total, filteredTotal, avg: days > 0 ? total / days : 0, days };
     }, [expenseTransactions, filteredTransactions, trip]);
 
+    const otherLabel = t('travel.other');
     const categorySummary = useMemo(() => {
         const groups = {};
         expenseTransactions.forEach((tx) => {
             const category = categoryMap.get(tx.category_id);
-            const name = category?.level2Name || tx.category?.name || 'Khác';
+            const name = category?.level2Name || tx.category?.name || otherLabel;
             groups[name] = (groups[name] || 0) + Number(tx.net_amount ?? tx.amount);
         });
         let cursor = 0;
@@ -273,7 +308,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                 return item;
             })
             .sort((a, b) => b.value - a.value);
-    }, [categoryMap, expenseTransactions, kpis.total]);
+    }, [categoryMap, expenseTransactions, kpis.total, otherLabel]);
 
     const updateFilter = (key, value) => {
         setFilters((prev) => ({
@@ -298,9 +333,9 @@ function TripDetailView({ trip, onBack, formatAmount }) {
     const handleDeleteTx = async () => {
         try {
             await remove.mutateAsync(confirmTxDel);
-            toast('Đã xóa giao dịch.', 'success');
+            toast(t('travel.txDeleted'), 'success');
         } catch (error) {
-            toast(getTravelErrorMessage(error, 'Lỗi khi xóa giao dịch.'), 'error');
+            toast(getTravelErrorMessage(error, t('travel.txDeleteError')), 'error');
         }
         setConfirmTxDel(null);
     };
@@ -309,10 +344,10 @@ function TripDetailView({ trip, onBack, formatAmount }) {
     const share = (v) => (kpis.total ? Math.min((v / kpis.total) * 100, 100) : 0);
     const rowActions = (tx) => (
         <div className="hidden shrink-0 items-center gap-0.5 transition-opacity md:flex md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" onClick={(e) => e.stopPropagation()}>
-            <Button isIconOnly size="sm" variant="light" aria-label="Nhân bản" title="Nhân bản" onClick={() => setTxModal({ intent: 'duplicate', data: { ...tx, trip_id: trip.id } })}>
+            <Button isIconOnly size="sm" variant="light" aria-label={t('travel.duplicate')} title={t('travel.duplicate')} onClick={() => setTxModal({ intent: 'duplicate', data: { ...tx, trip_id: trip.id } })}>
                 <DocumentDuplicateIcon className="h-4 w-4 text-muted-foreground" />
             </Button>
-            <Button isIconOnly size="sm" variant="light" color="danger" aria-label="Xóa" title="Xóa" onClick={() => setConfirmTxDel(tx.id)}>
+            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('travel.delete')} title={t('travel.delete')} onClick={() => setConfirmTxDel(tx.id)}>
                 <TrashIcon className="h-4 w-4" />
             </Button>
         </div>
@@ -326,11 +361,11 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                 className="inline-flex h-9 items-center gap-1.5 rounded-full bg-card pl-2.5 pr-4 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
             >
                 <ChevronLeftIcon className="h-4 w-4" />
-                Tất cả chuyến đi
+                {t('travel.backToTrips')}
             </button>
 
             <PageHeader
-                title={trip.name}
+                title={<span className="flex items-center gap-3"><TripAvatar trip={trip} size="lg" />{trip.name}</span>}
                 subtitle={
                     <span className="flex flex-wrap items-center gap-x-4 gap-y-1">
                         {trip.destination && (
@@ -344,7 +379,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                 }
                 actions={
                     <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={openCreateExpense}>
-                        Thêm chi tiêu
+                        {t('travel.addExpense')}
                     </Button>
                 }
             />
@@ -353,33 +388,33 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                 <Tile inverse className="col-span-2 flex flex-col gap-6">
                     <div className="flex items-center gap-2">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><BanknotesIcon className="h-4 w-4" /></span>
-                        <span className="text-sm font-medium">Tổng chi phí</span>
+                        <span className="text-sm font-medium">{t('travel.totalCost')}</span>
                     </div>
                     <div>
-                        <p className="text-xs text-inverse-foreground/60">{expenseTransactions.length} khoản chi</p>
+                        <p className="text-xs text-inverse-foreground/60">{tf('travel.expenseCount', { n: expenseTransactions.length })}</p>
                         <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight">{formatAmount(kpis.total)}</p>
                     </div>
                 </Tile>
                 <div className="rounded-[22px] bg-panel p-4 sm:p-5">
                     <div className="flex items-center gap-2">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-3 text-primary"><CalculatorIcon className="h-4 w-4" /></span>
-                        <span className="text-sm font-medium">Trung bình/ngày</span>
+                        <span className="text-sm font-medium">{t('travel.dailyAvg')}</span>
                     </div>
                     <p className="mt-5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{formatAmount(kpis.avg)}</p>
                 </div>
                 <div className="rounded-[22px] bg-panel p-4 sm:p-5">
                     <div className="flex items-center gap-2">
                         <span className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-3 text-primary"><CalendarIcon className="h-4 w-4" /></span>
-                        <span className="text-sm font-medium">Thời gian</span>
+                        <span className="text-sm font-medium">{t('travel.tripDuration')}</span>
                     </div>
-                    <p className="mt-5 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{kpis.days} ngày</p>
+                    <p className="mt-5 text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{tf('travel.nDays', { n: kpis.days })}</p>
                 </div>
             </div>
 
-            <Panel title="Chi theo danh mục" subtitle="Chọn một nhóm để xem số tiền">
+            <Panel title={t('travel.byCategory')} subtitle={t('travel.byCategoryHint')}>
                 {categorySummary.length === 0 ? (
                     <Tile>
-                        <EmptyState icon={GlobeAmericasIcon} title="Chưa có chi tiêu" description="Thêm giao dịch và gắn với chuyến đi này." />
+                        <EmptyState icon={GlobeAmericasIcon} title={t('travel.noSpending')} description={t('travel.noSpendingDesc')} />
                     </Tile>
                 ) : (
                     <div className="grid grid-cols-1 gap-3 xl:grid-cols-[1fr_1.1fr]">
@@ -392,8 +427,8 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                                     <li key={item.name} className="flex items-center gap-3 px-4 py-3 sm:px-5">
                                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: item.color }} />
                                         <span className="w-28 shrink-0 truncate text-sm font-medium sm:w-36">{item.name}</span>
-                                        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted">
-                                            <div className="h-full rounded-full" style={{ width: `${share(item.value)}%`, backgroundColor: item.color }} />
+                                        <div className="h-2 flex-1 rounded-full bg-foreground/[0.07] p-px">
+                                            <div className="bar-fill h-full rounded-full" style={{ width: `${share(item.value)}%`, '--bar': item.color }} />
                                         </div>
                                         <span className="w-10 shrink-0 text-right text-xs tabular-nums text-muted-foreground">{share(item.value).toFixed(0)}%</span>
                                         <span className="w-24 shrink-0 text-right text-sm font-semibold tabular-nums sm:w-28">{formatAmount(item.value)}</span>
@@ -406,14 +441,14 @@ function TripDetailView({ trip, onBack, formatAmount }) {
             </Panel>
 
             <Panel
-                title="Danh sách chi tiêu"
-                subtitle={`${filteredTransactions.length} giao dịch · ${formatAmount(kpis.filteredTotal)}`}
+                title={t('travel.expenseList')}
+                subtitle={`${tf('travel.txCount', { n: filteredTransactions.length })} · ${formatAmount(kpis.filteredTotal)}`}
             >
                 <div className="mb-3 flex flex-col gap-2 lg:flex-row">
                     <div className="flex gap-2 lg:w-72">
                         <Input
                             isClearable
-                            placeholder="Tìm mô tả..."
+                            placeholder={t('travel.searchDesc')}
                             startContent={<MagnifyingGlassIcon className="h-4 w-4 text-muted-foreground" />}
                             value={filters.search}
                             onValueChange={(value) => updateFilter('search', value || '')}
@@ -425,46 +460,46 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                             startContent={<FunnelIcon className="h-4 w-4" />}
                             onClick={() => setFiltersOpen((v) => !v)}
                         >
-                            Lọc{activeFilterCount ? ` · ${activeFilterCount}` : ''}
+                            {t('travel.filters')}{activeFilterCount ? ` · ${activeFilterCount}` : ''}
                         </Button>
                     </div>
                     <div className={`${filtersOpen ? 'grid' : 'hidden'} grid-cols-1 gap-2 sm:grid-cols-2 lg:grid lg:flex-1 lg:grid-cols-4`}>
                         <Autocomplete
-                            placeholder="Tài khoản"
+                            placeholder={t('travel.wallet')}
                             defaultFilter={viFilter}
                             selectedKey={filters.walletId === 'all' ? null : filters.walletId}
                             onSelectionChange={(key) => updateFilter('walletId', key || 'all')}
                         >
-                            <AutocompleteItem key="all" textValue="Tất cả tài khoản">Tất cả tài khoản</AutocompleteItem>
+                            <AutocompleteItem key="all" textValue={t('travel.allWallets')}>{t('travel.allWallets')}</AutocompleteItem>
                             {wallets.map((wallet) => <AutocompleteItem key={wallet.id} textValue={wallet.name}>{wallet.name}</AutocompleteItem>)}
                         </Autocomplete>
                         <Autocomplete
-                            placeholder="Danh mục"
+                            placeholder={t('travel.category')}
                             defaultFilter={viFilter}
                             selectedKey={filters.categoryId === 'all' ? null : filters.categoryId}
                             onSelectionChange={(key) => updateFilter('categoryId', key || 'all')}
                         >
-                            <AutocompleteItem key="all" textValue="Tất cả danh mục">Tất cả danh mục</AutocompleteItem>
+                            <AutocompleteItem key="all" textValue={t('travel.allCategories')}>{t('travel.allCategories')}</AutocompleteItem>
                             {flatCats.map((cat) => <AutocompleteItem key={cat.id} textValue={cat.name}>{cat.label}</AutocompleteItem>)}
                         </Autocomplete>
                         <Autocomplete
-                            placeholder="Người liên quan"
+                            placeholder={t('travel.contact')}
                             defaultFilter={viFilter}
                             selectedKey={filters.contactId === 'all' ? null : filters.contactId}
                             onSelectionChange={(key) => updateFilter('contactId', key || 'all')}
                         >
-                            <AutocompleteItem key="all" textValue="Tất cả người liên quan">Tất cả người liên quan</AutocompleteItem>
+                            <AutocompleteItem key="all" textValue={t('travel.allContacts')}>{t('travel.allContacts')}</AutocompleteItem>
                             {contacts.map((contact) => <AutocompleteItem key={contact.id} textValue={contact.name}>{contact.name}</AutocompleteItem>)}
                         </Autocomplete>
                         <Select
-                            aria-label="Sắp xếp"
+                            aria-label={t('travel.sort')}
                             selectedKeys={[filters.sortDate]}
                             onSelectionChange={(keys) => updateFilter('sortDate', Array.from(keys)[0])}
                         >
-                            <SelectItem key={TRANSACTION_SORT_MODES.NEWEST}>Mới nhất</SelectItem>
-                            <SelectItem key={TRANSACTION_SORT_MODES.OLDEST}>Cũ nhất</SelectItem>
-                            <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_NEWEST}>Cập nhật gần nhất</SelectItem>
-                            <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_OLDEST}>Cập nhật xa nhất</SelectItem>
+                            <SelectItem key={TRANSACTION_SORT_MODES.NEWEST}>{t('travel.newest')}</SelectItem>
+                            <SelectItem key={TRANSACTION_SORT_MODES.OLDEST}>{t('travel.oldest')}</SelectItem>
+                            <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_NEWEST}>{t('travel.updatedNewest')}</SelectItem>
+                            <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_OLDEST}>{t('travel.updatedOldest')}</SelectItem>
                         </Select>
                     </div>
                 </div>
@@ -473,7 +508,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                     {isLoading ? (
                         <div className="space-y-2 p-4">{[...Array(4)].map((_, i) => <Skeleton key={i} className="h-12 rounded-xl" />)}</div>
                     ) : filteredTransactions.length === 0 ? (
-                        <EmptyState icon={GlobeAmericasIcon} title="Không có chi tiêu" description="Thử đổi bộ lọc hoặc thêm giao dịch cho chuyến đi này." />
+                        <EmptyState icon={GlobeAmericasIcon} title={t('travel.noMatch')} description={t('travel.noMatchDesc')} />
                     ) : (
                         <ul className="divide-y divide-border">
                             {filteredTransactions.map((tx) => {
@@ -489,14 +524,14 @@ function TripDetailView({ trip, onBack, formatAmount }) {
                                     >
                                         <div className="hidden w-24 shrink-0 sm:block">
                                             <p className="text-sm font-medium">{format(parseISO(tx.date), 'dd/MM/yyyy')}</p>
-                                            <p className="text-xs text-muted-foreground">{format(parseISO(tx.date), 'EEEE')}</p>
+                                            <p className="text-xs text-muted-foreground">{format(parseISO(tx.date), 'EEEE', { locale: dateLocale })}</p>
                                         </div>
                                         <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: color }} />
                                         <div className="min-w-0 flex-1">
-                                            <p className="truncate text-sm font-medium">{tx.description || tx.category?.name || 'Không phân loại'}</p>
+                                            <p className="truncate text-sm font-medium">{tx.description || tx.category?.name || t('travel.uncategorized')}</p>
                                             <p className="truncate text-xs text-muted-foreground">
                                                 <span className="sm:hidden">{format(parseISO(tx.date), 'dd/MM')} · </span>
-                                                {[tx.category?.name || 'Không phân loại', tx.wallet?.name, tx.contact?.name].filter(Boolean).join(' · ')}
+                                                {[tx.category?.name || t('travel.uncategorized'), tx.wallet?.name, tx.contact?.name].filter(Boolean).join(' · ')}
                                             </p>
                                         </div>
                                         <span className="shrink-0 text-sm font-semibold tabular-nums text-destructive">−{formatAmount(Number(tx.amount))}</span>
@@ -519,8 +554,8 @@ function TripDetailView({ trip, onBack, formatAmount }) {
             )}
             <ConfirmModal
                 open={!!confirmTxDel}
-                title="Xóa giao dịch"
-                description="Giao dịch này sẽ bị xóa vĩnh viễn."
+                title={t('travel.deleteTx')}
+                description={t('travel.deleteTxDesc')}
                 onConfirm={handleDeleteTx}
                 onCancel={() => setConfirmTxDel(null)}
             />
@@ -530,6 +565,7 @@ function TripDetailView({ trip, onBack, formatAmount }) {
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 export function TravelTracker() {
+    const { t, tf } = useTravelT();
     const formatAmount = useFormatAmount();
     const { data: trips = [], isLoading } = useTripsWithCost();
     const { create, update, remove } = useTripMutations();
@@ -539,14 +575,14 @@ export function TravelTracker() {
     const [selectedTrip, setSelectedTrip] = useState(null); // for detail view
     const [editingTrip, setEditingTrip] = useState(null);   // null = create mode
     const [confirmDel, setConfirmDel] = useState(null);
-    const [form, setForm] = useState({ name: '', destination: '', startDate: '', endDate: '' });
+    const [form, setForm] = useState({ name: '', destination: '', startDate: '', endDate: '', emoji: '' });
 
     const isEditMode = !!editingTrip;
     const [viewMode, setViewMode] = useViewMode('trips');
 
     const openCreate = () => {
         setEditingTrip(null);
-        setForm({ name: '', destination: '', startDate: '', endDate: '' });
+        setForm({ name: '', destination: '', startDate: '', endDate: '', emoji: '' });
         onOpen();
     };
 
@@ -557,40 +593,41 @@ export function TravelTracker() {
             destination: trip.destination || '',
             startDate: trip.start_date,
             endDate: trip.end_date,
+            emoji: trip.emoji || '',
         });
         onOpen();
     };
 
     const handleSave = async () => {
         if (!form.name || !form.startDate || !form.endDate) {
-            toast('Vui lòng điền đầy đủ thông tin.', 'error');
+            toast(t('travel.fillAll'), 'error');
             return;
         }
         if (new Date(form.endDate) < new Date(form.startDate)) {
-            toast('Ngày kết thúc phải sau hoặc bằng ngày bắt đầu.', 'error');
+            toast(t('travel.endAfterStart'), 'error');
             return;
         }
         try {
             if (isEditMode) {
-                await update.mutateAsync({ id: editingTrip.id, ...form });
-                toast('Cập nhật chuyến đi thành công!', 'success');
+                const saved = await update.mutateAsync({ id: editingTrip.id, ...form });
+                toast(saved?._emojiSkipped ? t('travel.emojiSkipped') : t('travel.tripUpdated'), saved?._emojiSkipped ? 'info' : 'success');
             } else {
-                await create.mutateAsync(form);
-                toast('Tạo chuyến đi thành công!', 'success');
+                const saved = await create.mutateAsync(form);
+                toast(saved?._emojiSkipped ? t('travel.emojiSkipped') : t('travel.tripCreated'), saved?._emojiSkipped ? 'info' : 'success');
             }
             onOpenChange(false);
         } catch (error) {
-            toast(getTravelErrorMessage(error, 'Có lỗi xảy ra, thử lại sau.'), 'error');
+            toast(getTravelErrorMessage(error, t('travel.genericError')), 'error');
         }
     };
 
     const handleDelete = async () => {
         try {
             await remove.mutateAsync(confirmDel);
-            toast('Đã xóa chuyến đi.', 'success');
+            toast(t('travel.tripDeleted'), 'success');
             if (selectedTrip?.id === confirmDel) setSelectedTrip(null);
         } catch (error) {
-            toast(getTravelErrorMessage(error, 'Lỗi khi xóa.'), 'error');
+            toast(getTravelErrorMessage(error, t('travel.deleteError')), 'error');
         }
         setConfirmDel(null);
     };
@@ -617,12 +654,12 @@ export function TravelTracker() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Theo dõi du lịch"
-                subtitle="Quản lý và theo dõi chi tiêu các chuyến đi của bạn"
+                title={t('travel.title')}
+                subtitle={t('travel.subtitle')}
                 actions={
                     <>
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={openCreate}>
-                            Thêm chuyến đi
+                            {t('travel.addTrip')}
                         </Button>
                     </>
                 }
@@ -634,12 +671,12 @@ export function TravelTracker() {
                 <Tile>
                     <EmptyState
                         icon={GlobeAmericasIcon}
-                        title="Chưa có chuyến đi nào"
-                        description='Nhấn "Thêm chuyến đi" để bắt đầu theo dõi chi tiêu du lịch.'
+                        title={t('travel.emptyTitle')}
+                        description={t('travel.emptyDesc')}
                     />
                 </Tile>
             ) : viewMode === 'list' ? (
-                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={tf('travel.tripCount', { n: trips.length })} subtitle={t('travel.pickTrip')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {trips.map(trip => (
@@ -651,22 +688,20 @@ export function TravelTracker() {
                                     onKeyDown={(e) => { if (e.key === 'Enter') setSelectedTrip(trip); }}
                                     className="group flex cursor-pointer items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 focus-visible:bg-muted/40 focus-visible:outline-none sm:gap-4 sm:px-5"
                                 >
-                                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary">
-                                        <GlobeAmericasIcon className="h-4 w-4" />
-                                    </span>
+                                    <TripAvatar trip={trip} size="sm" />
                                     <div className="min-w-0 flex-1 sm:w-56 sm:flex-none">
                                         <p className="truncate font-medium">{trip.name}</p>
-                                        <p className="truncate text-xs text-muted-foreground">{trip.destination || 'Chưa có điểm đến'}</p>
+                                        <p className="truncate text-xs text-muted-foreground">{trip.destination || t('travel.noDestination')}</p>
                                     </div>
                                     <p className="hidden flex-1 text-sm text-muted-foreground md:block">
-                                        {format(parseISO(trip.start_date), 'dd/MM/yyyy')} → {format(parseISO(trip.end_date), 'dd/MM/yyyy')} · {tripDuration(trip)} ngày
+                                        {format(parseISO(trip.start_date), 'dd/MM/yyyy')} → {format(parseISO(trip.end_date), 'dd/MM/yyyy')} · {tf('travel.nDays', { n: tripDuration(trip) })}
                                     </p>
                                     <p className="shrink-0 text-right text-sm font-semibold tabular-nums">{formatAmount(trip.total_cost)}</p>
                                     <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" onClick={e => e.stopPropagation()}>
-                                        <Button isIconOnly size="sm" variant="light" aria-label={`Sửa ${trip.name}`} title="Chỉnh sửa" onClick={() => openEdit(trip)}>
+                                        <Button isIconOnly size="sm" variant="light" aria-label={`${t('travel.edit')} ${trip.name}`} title={t('travel.edit')} onClick={() => openEdit(trip)}>
                                             <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                         </Button>
-                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Xóa ${trip.name}`} title="Xóa" onClick={() => setConfirmDel(trip.id)}>
+                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`${t('travel.delete')} ${trip.name}`} title={t('travel.delete')} onClick={() => setConfirmDel(trip.id)}>
                                             <TrashIcon className="h-4 w-4" />
                                         </Button>
                                     </div>
@@ -676,7 +711,7 @@ export function TravelTracker() {
                     </Tile>
                 </Panel>
             ) : (
-                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={tf('travel.tripCount', { n: trips.length })} subtitle={t('travel.pickTrip')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {trips.map(trip => (
                             <div
@@ -689,21 +724,19 @@ export function TravelTracker() {
                             >
                                 <div className="flex items-start justify-between gap-2">
                                     <div className="flex min-w-0 items-center gap-2.5">
-                                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-primary-3 text-primary">
-                                            <GlobeAmericasIcon className="h-5 w-5" />
-                                        </span>
+                                        <TripAvatar trip={trip} />
                                         <div className="min-w-0">
                                             <h3 className="truncate font-medium leading-tight">{trip.name}</h3>
                                             <p className="flex items-center gap-1 truncate text-xs text-muted-foreground">
-                                                <MapPinIcon className="h-3 w-3" />{trip.destination || 'Chưa có điểm đến'}
+                                                <MapPinIcon className="h-3 w-3" />{trip.destination || t('travel.noDestination')}
                                             </p>
                                         </div>
                                     </div>
                                     <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100" onClick={e => e.stopPropagation()}>
-                                        <Button isIconOnly size="sm" variant="light" aria-label={`Sửa ${trip.name}`} title="Chỉnh sửa" onClick={() => openEdit(trip)}>
+                                        <Button isIconOnly size="sm" variant="light" aria-label={`${t('travel.edit')} ${trip.name}`} title={t('travel.edit')} onClick={() => openEdit(trip)}>
                                             <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                         </Button>
-                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Xóa ${trip.name}`} title="Xóa" onClick={() => setConfirmDel(trip.id)}>
+                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`${t('travel.delete')} ${trip.name}`} title={t('travel.delete')} onClick={() => setConfirmDel(trip.id)}>
                                             <TrashIcon className="h-4 w-4" />
                                         </Button>
                                     </div>
@@ -712,7 +745,7 @@ export function TravelTracker() {
                                     <p className="truncate text-2xl font-semibold tabular-nums tracking-tight">{formatAmount(trip.total_cost)}</p>
                                     <p className="mt-1 flex items-center gap-1 text-xs text-muted-foreground">
                                         <CalendarIcon className="h-3 w-3" />
-                                        {format(parseISO(trip.start_date), 'dd/MM/yyyy')} → {format(parseISO(trip.end_date), 'dd/MM/yyyy')} · {tripDuration(trip)} ngày
+                                        {format(parseISO(trip.start_date), 'dd/MM/yyyy')} → {format(parseISO(trip.end_date), 'dd/MM/yyyy')} · {tf('travel.nDays', { n: tripDuration(trip) })}
                                     </p>
                                 </div>
                             </div>
@@ -725,51 +758,86 @@ export function TravelTracker() {
             <HeroModal isOpen={isOpen} onOpenChange={onOpenChange} backdrop="blur" size="md">
                 <ModalContent>
                     <ModalHeader className="font-semibold text-2xl px-6 pt-6">
-                        {isEditMode ? 'Chỉnh sửa chuyến đi' : 'Thêm chuyến đi mới'}
+                        {isEditMode ? t('travel.editTrip') : t('travel.newTrip')}
                     </ModalHeader>
                     <ModalBody className="px-6 py-4 space-y-4">
                         <Input
-                            label="Tên chuyến đi"
-                            placeholder="VD: Đi Đà Lạt tháng 6"
+                            label={t('travel.name')}
+                            placeholder={t('travel.namePh')}
                             variant="flat"
                             value={form.name}
                             onChange={e => setForm(p => ({ ...p, name: e.target.value }))}
                             isRequired
                         />
                         <Input
-                            label="Điểm đến"
-                            placeholder="VD: Đà Lạt, Lâm Đồng"
+                            label={t('travel.destination')}
+                            placeholder={t('travel.destinationPh')}
                             variant="flat"
                             value={form.destination}
                             onChange={e => setForm(p => ({ ...p, destination: e.target.value }))}
                         />
+                        <div>
+                            <div className="mb-2 flex items-center gap-3">
+                                <TripAvatar trip={{ emoji: form.emoji }} />
+                                <div>
+                                    <p className="text-sm font-medium">{t('travel.icon')}</p>
+                                    <p className="text-xs text-muted-foreground">{t('travel.iconHint')}</p>
+                                </div>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5" role="radiogroup" aria-label={t('travel.icon')}>
+                                {TRIP_EMOJIS.map((emoji) => (
+                                    <button
+                                        key={emoji}
+                                        type="button"
+                                        role="radio"
+                                        aria-checked={form.emoji === emoji}
+                                        onClick={() => setForm(p => ({ ...p, emoji }))}
+                                        className={`flex h-10 w-10 items-center justify-center rounded-full text-xl transition-colors ${form.emoji === emoji ? 'bg-primary-3 ring-2 ring-primary' : 'bg-muted hover:bg-accent'}`}
+                                    >
+                                        {emoji}
+                                    </button>
+                                ))}
+                                <input
+                                    aria-label={t('travel.customEmoji')}
+                                    placeholder="🙂"
+                                    value={TRIP_EMOJIS.includes(form.emoji) ? '' : form.emoji}
+                                    onChange={(e) => setForm(p => ({ ...p, emoji: lastGrapheme(e.target.value) }))}
+                                    className="h-10 w-16 rounded-full border border-input bg-field text-center text-xl outline-none focus:ring-2 focus:ring-ring/25"
+                                />
+                                {form.emoji && (
+                                    <button type="button" onClick={() => setForm(p => ({ ...p, emoji: '' }))} className="h-10 rounded-full px-3 text-xs text-muted-foreground transition-colors hover:text-foreground">
+                                        {t('travel.clearIcon')}
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                         <div className="grid grid-cols-2 gap-4">
                             <CustomDatePicker
-                                label="Ngày bắt đầu"
+                                label={t('travel.startDate')}
                                 value={form.startDate}
                                 onChange={(val) => setForm(p => ({ ...p, startDate: val || '' }))}
                             />
                             <CustomDatePicker
-                                label="Ngày kết thúc"
+                                label={t('travel.endDate')}
                                 value={form.endDate}
                                 onChange={(val) => setForm(p => ({ ...p, endDate: val || '' }))}
                             />
                         </div>
                         {form.startDate && form.endDate && (
                             <p className="text-center text-sm text-muted-foreground">
-                                {Math.max(differenceInDays(new Date(form.endDate), new Date(form.startDate)) + 1, 0)} ngày
+                                {tf('travel.nDays', { n: Math.max(differenceInDays(new Date(form.endDate), new Date(form.startDate)) + 1, 0) })}
                             </p>
                         )}
                     </ModalBody>
                     <ModalFooter className="px-6 pb-6 pt-2">
-                        <Button variant="light" onClick={() => onOpenChange(false)}>Hủy</Button>
+                        <Button variant="light" onClick={() => onOpenChange(false)}>{t('travel.cancel')}</Button>
                         <Button
                             color="primary"
                             onClick={handleSave}
                             className="font-bold"
                             isLoading={create.isPending || update.isPending}
                         >
-                            {isEditMode ? 'Lưu thay đổi' : 'Tạo chuyến đi'}
+                            {isEditMode ? t('travel.saveChanges') : t('travel.createTrip')}
                         </Button>
                     </ModalFooter>
                 </ModalContent>
@@ -778,8 +846,8 @@ export function TravelTracker() {
             {/* Confirm Delete */}
             <ConfirmModal
                 open={!!confirmDel}
-                title="Xóa chuyến đi"
-                description="Chuyến đi sẽ bị xóa vĩnh viễn. Các giao dịch liên quan vẫn được giữ lại nhưng sẽ không còn gắn với chuyến đi này nữa."
+                title={t('travel.deleteTrip')}
+                description={t('travel.deleteTripDesc')}
                 onConfirm={handleDelete}
                 onCancel={() => setConfirmDel(null)}
             />

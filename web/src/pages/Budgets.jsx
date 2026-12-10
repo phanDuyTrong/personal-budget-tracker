@@ -16,7 +16,7 @@ import { Skeleton } from "@/components/ui/compat";
 import { useBudgets, useBudgetMutations } from '@/features/budgets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
+import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, PageHeader, Panel, RingProgress, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
 import { useFormatAmount } from '@/hooks/useTranslation';
 import { TransactionModal } from '@/pages/Transactions';
@@ -186,11 +186,11 @@ export function Budgets() {
 
     const statusOf = (b) => {
         const pct = Number(b.amount) > 0 ? Math.round((Number(b.spent) / Number(b.amount)) * 100) : 0;
-        const tone = pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'primary';
+        const tone = pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'success';
         const text = pct >= 100 ? 'text-destructive' : pct >= 80 ? 'text-warning' : 'text-foreground';
         return { pct, tone, text, left: Number(b.amount) - Number(b.spent) };
     };
-    const overTone = budgetSummary.totalPct >= 100 ? 'danger' : budgetSummary.totalPct >= 80 ? 'warning' : 'primary';
+    const overTone = budgetSummary.totalPct >= 100 ? 'danger' : budgetSummary.totalPct >= 80 ? 'warning' : 'success';
 
     const actions = (b) => (
         <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
@@ -254,7 +254,7 @@ export function Budgets() {
                             {fmt(budgetSummary.totalSpent)}
                             <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(budgetSummary.totalBudget)}</span>
                         </p>
-                        <Progress value={Math.min(budgetSummary.totalPct, 100)} color={overTone} size="md" className="bg-white/10" aria-label="All budgets used" />
+                        <Progress value={Math.min(budgetSummary.totalPct, 100)} color={overTone} size="md" className="bg-white/15" aria-label="All budgets used" />
                     </Tile>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
                         <p className="text-sm font-medium">Total budget</p>
@@ -304,16 +304,17 @@ export function Budgets() {
                                                                 </div>
                                                                 {actions(b)}
                                                             </div>
-                                                            <div>
-                                                                <div className="flex items-end justify-between gap-3">
+                                                            <div className="flex items-center gap-4">
+                                                                <RingProgress size={72} stroke={8} value={st.pct} tone={st.tone} label={`${b.category?.name} used`}>
+                                                                    <span className={`text-sm font-semibold tabular-nums ${st.text}`}>{st.pct}%</span>
+                                                                </RingProgress>
+                                                                <div className="min-w-0">
                                                                     <p className={`truncate text-2xl font-semibold tabular-nums tracking-tight ${st.text}`}>{fmt(b.spent)}</p>
-                                                                    <span className={`text-sm font-medium tabular-nums ${st.text}`}>{st.pct}%</span>
+                                                                    <p className="text-xs text-muted-foreground">of {fmt(Number(b.amount))}</p>
+                                                                    <p className={`mt-1 text-xs font-medium ${st.left < 0 ? 'text-destructive' : 'text-success'}`}>
+                                                                        {st.left < 0 ? `${fmt(Math.abs(st.left))} over` : `${fmt(st.left)} left`}
+                                                                    </p>
                                                                 </div>
-                                                                <p className="mt-0.5 text-xs text-muted-foreground">of {fmt(Number(b.amount))}</p>
-                                                                <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="mt-3" aria-label={`${b.category?.name} used`} />
-                                                                <p className={`mt-2 text-xs ${st.left < 0 ? 'text-destructive' : 'text-muted-foreground'}`}>
-                                                                    {st.left < 0 ? `${fmt(Math.abs(st.left))} over` : `${fmt(st.left)} left`}
-                                                                </p>
                                                             </div>
                                                         </Tile>
                                                     </div>
