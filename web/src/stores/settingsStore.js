@@ -42,7 +42,11 @@ function hexToHsl(hex) {
 }
 
 export function applyAccentColor(color) {
-    document.documentElement.style.setProperty('--color-primary-base', color);
+    const root = document.documentElement.style;
+    root.setProperty('--primary', color);
+    root.setProperty('--ring', color);
+    root.setProperty('--chart-1', color);
+    root.setProperty('--color-primary-base', color);
     const hsl = hexToHsl(color);
     document.documentElement.style.setProperty('--heroui-primary', hsl);
     // HeroUI uses shades. For simplicity, we can set primary to 500
