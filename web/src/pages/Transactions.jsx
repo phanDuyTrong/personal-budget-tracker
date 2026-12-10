@@ -13,7 +13,7 @@ import {
   ArrowsRightLeftIcon,
   DocumentDuplicateIcon,
 } from "@heroicons/react/24/outline";
-import { Table, TableHeader, TableColumn, TableBody, TableRow, TableCell } from "@heroui/table";
+import { DataTable } from "@/components/ui/DataTable";
 import { Input } from "@heroui/input";
 import { Select, SelectItem } from "@heroui/select";
 import { Autocomplete, AutocompleteItem } from "@heroui/autocomplete";
@@ -44,7 +44,6 @@ import {
   Modal,
   AmountInput,
   Field,
-  TableSkeleton,
   EmptyState,
   AmountDisplay,
   ConfirmModal,
@@ -115,7 +114,6 @@ function QuickBudgetModal({
 
 function SelectionBox({ isSelected, isIndeterminate = false, label, onChange }) {
   const active = isSelected || isIndeterminate;
-  const activeColor = "var(--color-primary-base, #FF5722)";
 
   return (
     <button
@@ -128,12 +126,7 @@ function SelectionBox({ isSelected, isIndeterminate = false, label, onChange }) 
         event.stopPropagation();
         onChange?.(!isSelected || isIndeterminate);
       }}
-      style={{
-        backgroundColor: active ? activeColor : "transparent",
-        borderColor: active ? activeColor : "rgba(115, 115, 115, 0.7)",
-        color: active ? "#ffffff" : "transparent",
-      }}
-      className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+      className={`${active ? "bg-primary border-primary text-primary-foreground" : "border-muted-foreground/70 text-transparent"} flex h-5 w-5 shrink-0 items-center justify-center rounded-md border transition hover:border-primary hover:bg-primary/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/70 focus-visible:ring-offset-2 focus-visible:ring-offset-background`}
     >
       {isIndeterminate ? (
         <MinusIcon className="h-3.5 w-3.5" strokeWidth={3} />
@@ -1310,17 +1303,6 @@ export function Transactions() {
     window.open("/api/export/transactions/csv", "_blank");
   };
 
-  const columns = [
-    { name: "SELECT", uid: "select" },
-    { name: "DATE", uid: "date", width: 140 },
-    { name: "WALLET", uid: "wallet", width: 120 },
-    { name: "TYPE/AMOUNT", uid: "amount", width: 150 },
-    { name: "CATEGORY", uid: "category", width: 150 },
-    { name: "CONTACT", uid: "contact", width: 150 },
-    { name: "DESCRIPTION", uid: "description" },
-    { name: "ACTIONS", uid: "actions", width: 96 },
-  ];
-
   const renderCell = React.useCallback((tx, columnKey) => {
     const cellValue = tx[columnKey];
 
@@ -1447,6 +1429,35 @@ export function Transactions() {
         return cellValue;
     }
   }, [toggleRowSelection]);
+
+  const columns = useMemo(
+    () =>
+      [
+        { id: "select", size: 56 },
+        { id: "date", header: "Date", size: 140 },
+        { id: "wallet", header: "Wallet", size: 120 },
+        { id: "amount", header: "Type / Amount", size: 150 },
+        { id: "category", header: "Category", size: 150 },
+        { id: "contact", header: "Contact", size: 150 },
+        { id: "description", header: "Description" },
+        { id: "actions", header: "Actions", size: 96 },
+      ].map((col) => ({
+        ...col,
+        header:
+          col.id === "select"
+            ? () => (
+                <SelectionBox
+                  label="Select all visible transactions"
+                  isSelected={allVisibleSelected}
+                  isIndeterminate={someVisibleSelected}
+                  onChange={toggleVisibleSelection}
+                />
+              )
+            : col.header,
+        cell: ({ row }) => renderCell(row.original, col.id),
+      })),
+    [allVisibleSelected, someVisibleSelected, toggleVisibleSelection, renderCell],
+  );
 
   const handleModalClose = React.useCallback(() => {
     setModal(null);
@@ -1647,72 +1658,23 @@ export function Transactions() {
       )}
 
       {/* Table Section */}
-      <div className="glass-card backdrop-blur-md rounded-3xl overflow-hidden shadow-xl overflow-x-auto">
-        <Table
-          aria-label="Transactions table"
-          removeWrapper
-          className="bg-transparent min-w-[980px]"
-        >
-          <TableHeader columns={columns}>
-            {(column) => (
-              <TableColumn
-                key={column.uid}
-                width={column.width}
-                className={`bg-neutral-100/50 dark:bg-neutral-800/50 text-muted-foreground font-bold uppercase py-4 ${
-                  column.uid === "select"
-                    ? "w-[56px] min-w-[56px] max-w-[56px] px-4"
-                    : ""
-                }`}
-              >
-                {column.uid === "select" ? (
-                  <SelectionBox
-                    label="Select all visible transactions"
-                    isSelected={allVisibleSelected}
-                    isIndeterminate={someVisibleSelected}
-                    onChange={toggleVisibleSelection}
-                  />
-                ) : (
-                  column.name
-                )}
-              </TableColumn>
-            )}
-          </TableHeader>
-          <TableBody
-            items={tableRows}
-            isLoading={isLoading}
-            loadingContent={<TableSkeleton rows={10} cols={8} />}
-            emptyContent={
-              <EmptyState
-                icon={ArrowsRightLeftIcon}
-                title="No transactions found"
-                description="Adjust your filters or add a new transaction."
-              />
-            }
-          >
-            {(item) => (
-              <TableRow
-                key={item.id}
-                className={`border-b border-neutral-200 transition-colors dark:border-neutral-800 ${
-                  item.isSelected
-                    ? "bg-primary/5 dark:bg-primary/10"
-                    : "hover:bg-neutral-100 dark:hover:bg-neutral-800/50"
-                }`}
-              >
-                {(columnKey) => (
-                  <TableCell
-                    className={`py-4 ${
-                      columnKey === "select"
-                        ? "w-[56px] min-w-[56px] max-w-[56px] px-4"
-                        : ""
-                    }`}
-                  >
-                    {renderCell(item, columnKey)}
-                  </TableCell>
-                )}
-              </TableRow>
-            )}
-          </TableBody>
-        </Table>
+      <div className="rounded-xl border border-border bg-card overflow-hidden">
+        <DataTable
+          ariaLabel="Transactions table"
+          columns={columns}
+          data={tableRows}
+          isLoading={isLoading}
+          getRowId={(row) => row.id}
+          isRowSelected={(row) => row.isSelected}
+          minWidth={980}
+          empty={
+            <EmptyState
+              icon={ArrowsRightLeftIcon}
+              title="No transactions found"
+              description="Adjust your filters or add a new transaction."
+            />
+          }
+        />
       </div>
 
       {/* Pagination Section */}
