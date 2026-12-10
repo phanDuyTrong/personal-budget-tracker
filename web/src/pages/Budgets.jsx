@@ -236,7 +236,6 @@ export function Budgets() {
                                 return <SelectItem key={String(y)} textValue={String(y)}>{y}</SelectItem>;
                             })}
                         </HeroSelect>
-                        <ViewToggle value={viewMode} onChange={setViewMode} />
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
                             New budget
                         </Button>
@@ -281,7 +280,7 @@ export function Budgets() {
                     <EmptyState icon={ArchiveBoxIcon} title="No budgets for this month" description="Set a spending limit for a category to see how the month is pacing." action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Create budget</Button>} />
                 </Tile>
             ) : viewMode === 'grid' ? (
-                <Panel title="Category budgets" subtitle="Drag the handle to reorder">
+                <Panel title="Category budgets" subtitle="Drag the handle to reorder" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <DragDropContext onDragEnd={handleDragEnd}>
                         <Droppable droppableId="budgets" direction="horizontal" isDropDisabled={false}>
                             {(provided) => (
@@ -329,7 +328,7 @@ export function Budgets() {
                     </DragDropContext>
                 </Panel>
             ) : (
-                <Panel title="Category budgets">
+                <Panel title="Category budgets" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {sortedBudgets.map(b => {

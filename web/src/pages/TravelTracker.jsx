@@ -612,7 +612,6 @@ export function TravelTracker() {
                 subtitle="Quản lý và theo dõi chi tiêu các chuyến đi của bạn"
                 actions={
                     <>
-                        <ViewToggle value={viewMode} onChange={setViewMode} />
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={openCreate}>
                             Thêm chuyến đi
                         </Button>
@@ -631,7 +630,7 @@ export function TravelTracker() {
                     />
                 </Tile>
             ) : viewMode === 'list' ? (
-                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết">
+                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {trips.map(trip => (
@@ -668,7 +667,7 @@ export function TravelTracker() {
                     </Tile>
                 </Panel>
             ) : (
-                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết">
+                <Panel title={`${trips.length} chuyến đi`} subtitle="Chọn một chuyến để xem chi tiết" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {trips.map(trip => (
                             <div

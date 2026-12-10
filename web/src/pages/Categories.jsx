@@ -219,7 +219,6 @@ export function Categories() {
                             <Tab key="expense" title="Expense" />
                             <Tab key="income" title="Income" />
                         </Tabs>
-                        <ViewToggle value={viewMode} onChange={setViewMode} />
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal({ category: null, parentCategory: null })}>
                             New category
                         </Button>
@@ -234,7 +233,7 @@ export function Categories() {
                     <EmptyState icon={TagIcon} title="No categories" description="Add categories to organize your transactions." action={<Button color="primary" onClick={() => setModal({ category: null, parentCategory: null })} startContent={<PlusIcon className="h-4 w-4" />}>Add category</Button>} />
                 </Tile>
             ) : viewMode === 'list' ? (
-                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group">
+                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {filtered.map(cat => (
@@ -284,7 +283,7 @@ export function Categories() {
                     </Tile>
                 </Panel>
             ) : (
-                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group">
+                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <div className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
                         {filtered.map(cat => (
                             <Tile key={cat.id} className="space-y-4">

@@ -147,7 +147,6 @@ export function Wallets() {
                 subtitle="Bank accounts, cash, cards and investments"
                 actions={
                     <>
-                        <ViewToggle value={viewMode} onChange={setViewMode} />
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
                             New wallet
                         </Button>
@@ -191,7 +190,7 @@ export function Wallets() {
                         action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Add first wallet</Button>} />
                 </Tile>
             ) : viewMode === 'list' ? (
-                <Panel title="Your wallets" subtitle="Live balances include every transaction">
+                <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {wallets.map(acc => {
@@ -234,7 +233,7 @@ export function Wallets() {
                     </Tile>
                 </Panel>
             ) : (
-                <Panel title="Your wallets" subtitle="Live balances include every transaction">
+                <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {wallets.map(acc => {
                             const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
