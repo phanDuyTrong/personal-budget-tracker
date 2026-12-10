@@ -51,7 +51,7 @@ import { useToast } from '@/components/ui/useToast';
 import { viFilter } from '@/lib/filters';
 import { toISODate } from '@/lib/date';
 
-const CHART_COLORS = ['#FF5722', '#10b981', '#6366f1', '#f59e0b', '#ec4899', '#06b6d4', '#8b5cf6'];
+const CHART_COLORS = ['var(--chart-1)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)', 'var(--warning)', 'var(--chart-3)', 'var(--muted-foreground)'];
 
 const normalizeSearchText = (value = '') =>
     String(value)

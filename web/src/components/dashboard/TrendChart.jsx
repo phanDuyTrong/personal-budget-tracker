@@ -8,12 +8,11 @@ import {
 } from 'recharts';
 import { Tabs, Tab } from "@heroui/tabs";
 
-// Literal colors on purpose: the previous `var(--color-primary)` was never
-// defined anywhere, so the net worth line rendered transparent.
+// Design tokens from index.css; --chart-1 follows the user's accent color.
 const COLORS = {
-    netWorth: '#FF5722',
-    income: '#10b981',
-    expense: '#ef4444',
+    netWorth: 'var(--chart-1)',
+    income: 'var(--chart-2)',
+    expense: 'var(--chart-3)',
 };
 
 const X_AXIS_PADDING = { left: 44, right: 44 };
@@ -39,19 +38,19 @@ const ChartTooltip = ({ active, payload, label, fmtMasked }) => {
         { name: 'Net Cash Flow', color: net >= 0 ? COLORS.income : COLORS.expense, value: net },
     ];
     return (
-        <div className="glass-modal backdrop-blur-2xl p-5 rounded-[1.5rem] shadow-2xl min-w-[240px]">
-            <p className="font-black mb-1 text-neutral-900 dark:text-white tracking-tight">{label}</p>
+        <div className="rounded-lg border border-border bg-popover text-popover-foreground p-4 shadow-lg min-w-[240px]">
+            <p className="font-semibold mb-1">{label}</p>
             {point.isCurrent && (
-                <p className="text-[10px] font-bold uppercase tracking-widest text-warning mb-3">In progress</p>
+                <p className="text-xs font-medium text-warning mb-3">In progress</p>
             )}
-            <div className="space-y-3 border-t border-white/10 dark:border-neutral-800/20 pt-3">
+            <div className="space-y-2 border-t border-border pt-3">
                 {rows.map((row) => (
                     <div key={row.name} className="flex justify-between items-center text-xs gap-6">
                         <div className="flex items-center gap-2">
-                            <div className="w-3 h-3 rounded-full shadow-sm" style={{ backgroundColor: row.color }} />
-                            <span className="text-neutral-500 font-bold uppercase tracking-widest text-[10px]">{row.name}</span>
+                            <div className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: row.color }} />
+                            <span className="text-muted-foreground">{row.name}</span>
                         </div>
-                        <span className="font-black tabular-nums text-neutral-900 dark:text-white">{fmtMasked(row.value)}</span>
+                        <span className="font-semibold tabular-nums">{fmtMasked(row.value)}</span>
                     </div>
                 ))}
             </div>
@@ -162,15 +161,15 @@ export function TrendChart() {
                                             <stop offset="100%" stopColor={COLORS.expense} stopOpacity={0.55} />
                                         </linearGradient>
                                     </defs>
-                                    <CartesianGrid yAxisId="left" strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-neutral-200 dark:text-neutral-800/60" />
+                                    <CartesianGrid yAxisId="left" strokeDasharray="3 3" vertical={false} stroke="currentColor" className="text-border" />
                                     <XAxis
                                         dataKey="label"
                                         scale="point"
                                         padding={X_AXIS_PADDING}
                                         axisLine={false}
                                         tickLine={false}
-                                        tick={{ fontSize: 10, fontWeight: 700, fill: 'currentColor' }}
-                                        className="text-neutral-400 uppercase tracking-widest"
+                                        tick={{ fontSize: 12, fontWeight: 500, fill: 'currentColor' }}
+                                        className="text-muted-foreground"
                                         dy={8}
                                     />
                                     <YAxis
@@ -182,8 +181,8 @@ export function TrendChart() {
                                         tickFormatter={fmtAxis}
                                         axisLine={false}
                                         tickLine={false}
-                                        tick={{ fontSize: 10, fontWeight: 700, fill: 'currentColor' }}
-                                        className="text-neutral-400"
+                                        tick={{ fontSize: 12, fontWeight: 500, fill: 'currentColor' }}
+                                        className="text-muted-foreground"
                                     />
                                     <YAxis
                                         yAxisId="right"
@@ -195,9 +194,9 @@ export function TrendChart() {
                                         tickFormatter={fmtAxis}
                                         axisLine={false}
                                         tickLine={false}
-                                        tick={{ fontSize: 10, fontWeight: 800, fill: COLORS.netWorth }}
+                                        tick={{ fontSize: 12, fontWeight: 600, fill: COLORS.netWorth }}
                                     />
-                                    <Tooltip content={<ChartTooltip fmtMasked={fmtMasked} />} cursor={{ fill: 'rgba(120,120,120,0.08)', radius: 8 }} />
+                                    <Tooltip content={<ChartTooltip fmtMasked={fmtMasked} />} cursor={{ fill: 'var(--muted)', opacity: 0.5, radius: 8 }} />
                                     <Bar yAxisId="left" dataKey="income" name="Income" fill="url(#barIncome)" radius={[8, 8, 2, 2]} barSize={22}>
                                         {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.5 : 1} />)}
                                     </Bar>
@@ -211,8 +210,8 @@ export function TrendChart() {
                                         name="Net Worth"
                                         stroke={COLORS.netWorth}
                                         strokeWidth={3}
-                                        dot={{ r: 4, strokeWidth: 2, stroke: '#fff', fill: COLORS.netWorth }}
-                                        activeDot={{ r: 7, strokeWidth: 3, stroke: '#fff', fill: COLORS.netWorth }}
+                                        dot={{ r: 4, strokeWidth: 2, stroke: 'var(--card)', fill: COLORS.netWorth }}
+                                        activeDot={{ r: 7, strokeWidth: 3, stroke: 'var(--card)', fill: COLORS.netWorth }}
                                     />
                                 </ComposedChart>
                             </ResponsiveContainer>

@@ -293,10 +293,10 @@ export function Budgets() {
                             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-6" {...provided.droppableProps} ref={provided.innerRef}>
                                 {sortedBudgets.map((b, index) => {
                                     const pct = Number(b.amount) > 0 ? Math.min(Math.round((b.spent / Number(b.amount)) * 100), 100) : 0;
-                                    let statusColor = '#10b981'; // green
+                                    let statusColor = 'var(--success)';
                                     let statusColorName = "success";
-                                    if (pct >= 100) { statusColor = '#ef4444'; statusColorName = "danger"; }
-                                    else if (pct >= 80) { statusColor = '#f59e0b'; statusColorName = "warning"; }
+                                    if (pct >= 100) { statusColor = 'var(--destructive)'; statusColorName = "danger"; }
+                                    else if (pct >= 80) { statusColor = 'var(--warning)'; statusColorName = "warning"; }
 
                                     return (
                                         <Draggable key={b.id} draggableId={b.id} index={index}>
@@ -352,7 +352,7 @@ export function Budgets() {
                                                                             paddingAngle={4}
                                                                         >
                                                                             <Cell fill={statusColor} />
-                                                                            <Cell fill="rgba(0,0,0,0.05)" />
+                                                                            <Cell fill="var(--muted)" />
                                                                         </Pie>
                                                                     </PieChart>
                                                                 </ResponsiveContainer>
