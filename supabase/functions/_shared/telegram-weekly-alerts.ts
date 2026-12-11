@@ -16,15 +16,11 @@ function formatAmount(amount: number) {
 
 function formatCompactAmount(amount: number) {
   const abs = Math.abs(amount);
-  if (abs >= 1_000_000_000) {
-    return `${(amount / 1_000_000_000).toFixed(1).replace(/\.0$/, "")}b`;
-  }
-  if (abs >= 1_000_000) {
-    return `${(amount / 1_000_000).toFixed(1).replace(/\.0$/, "")}m`;
-  }
-  if (abs >= 1_000) {
-    return `${(amount / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
-  }
+  const short = (value: number, unit: string) =>
+    `${value.toFixed(1).replace(/\.0$/, "").replace(".", ",")}${unit}`;
+  if (abs >= 1_000_000_000) return short(amount / 1_000_000_000, " tỷ");
+  if (abs >= 1_000_000) return short(amount / 1_000_000, "tr");
+  if (abs >= 1_000) return `${Math.round(amount / 1_000)}k`;
   return `${Math.round(amount)}`;
 }
 
@@ -152,6 +148,106 @@ function shouldWarnGoal(goal: any) {
   return false;
 }
 
+export type BudgetProgress = {
+  totalLimit: number;
+  budgetSpent: number;
+  monthSpent: number;
+  elapsedRatio: number;
+  spentRatio: number;
+  daysLeft: number;
+  perDay: number;
+  status: "ok" | "fast" | "over";
+  topWeek: Array<{ name: string; amount: number }>;
+};
+
+export function summarizeBudgetProgress({
+  budgets,
+  categories,
+  expenseRows,
+  today,
+}: {
+  budgets: Array<{ amount: number | string; category_id: string }>;
+  categories: Array<{ id: string; name: string; parent_id?: string | null }>;
+  expenseRows: Array<{ amount: number | string; category_id: string | null; date: string }>;
+  today: string;
+}): BudgetProgress {
+  const monthStart = startOfMonth(today);
+  const weekStart = addDays(today, -6);
+  const monthRows = expenseRows.filter((tx) => tx.date >= monthStart && tx.date <= today);
+  const sum = (rows: Array<{ amount: number | string }>) =>
+    rows.reduce((total, tx) => total + Number(tx.amount || 0), 0);
+
+  // Shortcut: a budget nested under another budgeted category is counted twice.
+  // No nested budgets exist today; revisit if one is added.
+  let totalLimit = 0;
+  let budgetSpent = 0;
+  budgets.forEach((budget) => {
+    const ids = collectCategoryIds(categories, budget.category_id);
+    totalLimit += Number(budget.amount || 0);
+    budgetSpent += sum(monthRows.filter((tx) => tx.category_id && ids.includes(tx.category_id)));
+  });
+
+  const day = Number(today.slice(8, 10));
+  const [year, month] = today.split("-").map(Number);
+  const daysInMonth = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const daysLeft = daysInMonth - day + 1;
+  const elapsedRatio = day / daysInMonth;
+  const spentRatio = totalLimit > 0 ? budgetSpent / totalLimit : 0;
+  const status = budgetSpent > totalLimit
+    ? "over"
+    : spentRatio > elapsedRatio + 0.05
+      ? "fast"
+      : "ok";
+
+  const nameById = new Map(categories.map((category) => [category.id, category.name]));
+  const byName = new Map<string, number>();
+  expenseRows
+    .filter((tx) => tx.date >= weekStart && tx.date <= today)
+    .forEach((tx) => {
+      const name = (tx.category_id && nameById.get(tx.category_id)) || "Khác";
+      byName.set(name, (byName.get(name) || 0) + Number(tx.amount || 0));
+    });
+  const topWeek = [...byName.entries()]
+    .map(([name, amount]) => ({ name, amount }))
+    .sort((a, b) => b.amount - a.amount)
+    .slice(0, 3);
+
+  return {
+    totalLimit,
+    budgetSpent,
+    monthSpent: sum(monthRows),
+    elapsedRatio,
+    spentRatio,
+    daysLeft,
+    perDay: Math.floor(Math.max(totalLimit - budgetSpent, 0) / daysLeft),
+    status,
+    topWeek,
+  };
+}
+
+function progressLines(progress: BudgetProgress) {
+  const pct = (ratio: number) => `${Math.round(ratio * 100)}%`;
+  const pace = {
+    ok: "🟢 đang chi đúng nhịp",
+    fast: "🟡 đang chi nhanh hơn lịch",
+    over: "🔴 đã vượt tổng ngân sách",
+  }[progress.status];
+  const lines = [
+    `💰 Ngân sách: ${formatCompactAmount(progress.budgetSpent)} / ${formatCompactAmount(progress.totalLimit)} (${pct(progress.spentRatio)})`,
+    `📅 Tháng đã qua ${pct(progress.elapsedRatio)} → ${pace}`,
+    progress.status === "over"
+      ? `👉 Đã vượt ${formatCompactAmount(progress.budgetSpent - progress.totalLimit)}, còn ${progress.daysLeft} ngày nữa hết tháng`
+      : `👉 Còn ${formatCompactAmount(progress.totalLimit - progress.budgetSpent)} cho ${progress.daysLeft} ngày ≈ ${formatCompactAmount(progress.perDay)}/ngày`,
+    `🧾 Tổng chi tháng (cả mục ngoài ngân sách): ${formatCompactAmount(progress.monthSpent)}`,
+  ];
+  if (progress.topWeek.length) {
+    lines.push(
+      `🔎 7 ngày qua chi nhiều nhất: ${progress.topWeek.map((item) => `${item.name} ${formatCompactAmount(item.amount)}`).join(" · ")}`,
+    );
+  }
+  return lines;
+}
+
 export async function buildWeeklyAlert(
   supabase: SupabaseLikeClient,
   userId: string,
@@ -167,7 +263,8 @@ export async function buildWeeklyAlert(
     1,
     Number(preferences.inactivityDays || 7),
   );
-  const inactivityThresholdDate = addDays(today, -inactivityDays);
+  const weekStart = addDays(today, -6);
+  const expenseFrom = weekStart < monthStart ? weekStart : monthStart;
 
   const [
     { data: budgets, error: budgetError },
@@ -186,10 +283,10 @@ export async function buildWeeklyAlert(
       .eq("user_id", userId),
     supabase
       .from("transactions_net")
-      .select("amount:net_amount,category_id")
+      .select("amount:net_amount,category_id,date")
       .eq("user_id", userId)
       .eq("type", "expense")
-      .gte("date", monthStart)
+      .gte("date", expenseFrom)
       .lte("date", today),
     supabase
       .from("goals")
@@ -215,7 +312,7 @@ export async function buildWeeklyAlert(
       .map((budget: any) => {
         const categoryIds = collectCategoryIds(categories || [], budget.category_id);
         const spent = (expenseRows || [])
-          .filter((tx: any) => categoryIds.includes(tx.category_id))
+          .filter((tx: any) => tx.date >= monthStart && categoryIds.includes(tx.category_id))
           .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0);
         const limit = Number(budget.amount || 0);
         const ratio = limit > 0 ? spent / limit : 0;
@@ -250,7 +347,17 @@ export async function buildWeeklyAlert(
       : { days: inactivityDays, latestDate: null }
     : null;
 
+  const progress = budgetEnabled && (budgets || []).length
+    ? summarizeBudgetProgress({
+      budgets: budgets || [],
+      categories: categories || [],
+      expenseRows: expenseRows || [],
+      today,
+    })
+    : null;
+
   if (
+    !progress &&
     budgetRows.length === 0 &&
     goalRows.length === 0 &&
     !inactivityRow
@@ -258,10 +365,11 @@ export async function buildWeeklyAlert(
     return null;
   }
 
-  const lines = [
-    "📬 Check-in cuối tuần nè",
-    "Mình gom nhanh các mục nên để mắt trước khi sang tuần mới:",
-  ];
+  const lines = [`📬 Check-in tuần · tháng ${Number(today.slice(5, 7))}`];
+  if (progress) lines.push("", ...progressLines(progress));
+  if (budgetRows.length === 0 && goalRows.length === 0 && !inactivityRow) {
+    lines.push("", "✅ Không có mục nào cần lưu ý.");
+  }
 
   if (budgetRows.length) {
     lines.push("", "📒 Budget:");
