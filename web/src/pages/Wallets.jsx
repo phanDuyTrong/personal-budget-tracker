@@ -24,17 +24,17 @@ import {
     ConfirmModal
 , CountUp, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useFormatAmount, useT } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { parseMoneyInput } from '@/lib/money';
 
 const WALLET_TYPES = [
-    { value: 'checking', label: 'Checking', icon: WalletIcon },
-    { value: 'savings', label: 'Savings', icon: ArchiveBoxIcon },
-    { value: 'cash', label: 'Cash', icon: BanknotesIcon },
-    { value: 'credit', label: 'Credit Card', icon: CreditCardIcon },
-    { value: 'investment', label: 'Investment', icon: ArrowTrendingUpIcon },
-    { value: 'other', label: 'Other', icon: CurrencyDollarIcon },
+    { value: 'checking', icon: WalletIcon },
+    { value: 'savings', icon: ArchiveBoxIcon },
+    { value: 'cash', icon: BanknotesIcon },
+    { value: 'credit', icon: CreditCardIcon },
+    { value: 'investment', icon: ArrowTrendingUpIcon },
+    { value: 'other', icon: CurrencyDollarIcon },
 ];
 
 function WalletModal({ open, onClose, wallet }) {
@@ -46,6 +46,7 @@ function WalletModal({ open, onClose, wallet }) {
     const [form, setForm] = useState(buildFormState);
     const { create, update } = useWalletMutations();
     const toast = useToast();
+    const t = useT();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
@@ -53,9 +54,9 @@ function WalletModal({ open, onClose, wallet }) {
             const payload = { name: form.name, type: form.type };
             if (isEdit) await update.mutateAsync({ id: wallet.id, ...payload });
             else await create.mutateAsync({ ...payload, balance: parseMoneyInput(form.balance) });
-            toast(`Wallet ${isEdit ? 'updated' : 'created'}!`, 'success');
+            toast(t(isEdit ? 'wallets.updated' : 'wallets.created'), 'success');
             onClose();
-        } catch (err) { toast(err.message || 'Error', 'error'); }
+        } catch (err) { toast(err.message || t('common.error'), 'error'); }
     };
 
     useEffect(() => {
@@ -63,11 +64,11 @@ function WalletModal({ open, onClose, wallet }) {
     }, [buildFormState]);
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? `Edit "${wallet.name}"` : 'New wallet'}>
+        <Modal open={open} onClose={onClose} title={isEdit ? t('wallets.editTitle', { name: wallet.name }) : t('wallets.newWallet')}>
             <form onSubmit={handleSubmit} className="space-y-5">
                 <HeroInput 
-                    label="Wallet Name"
-                    placeholder="e.g. Main Checking" 
+                    label={t('wallets.nameLabel')}
+                    placeholder={t('wallets.namePlaceholder')} 
                     value={form.name} 
                     onChange={e => setForm(f => ({ ...f, name: e.target.value }))} 
                     required 
@@ -75,15 +76,15 @@ function WalletModal({ open, onClose, wallet }) {
                 />
 
                 <HeroSelect
-                    label="Wallet Type"
+                    label={t('wallets.typeLabel')}
                     selectedKeys={[form.type]}
                     onSelectionChange={keys => setForm(f => ({ ...f, type: Array.from(keys)[0] }))}
                     variant="flat"
                 >
-                    {WALLET_TYPES.map(t => <SelectItem key={t.value} textValue={t.label}>{t.label}</SelectItem>)}
+                    {WALLET_TYPES.map(wt => <SelectItem key={wt.value} textValue={t(`wallets.types.${wt.value}`)}>{t(`wallets.types.${wt.value}`)}</SelectItem>)}
                 </HeroSelect>
 
-                <Field label="Opening Balance">
+                <Field label={t('wallets.openingBalance')}>
                     <AmountInput
                         value={form.balance}
                         onChange={e => setForm(f => ({ ...f, balance: e.target.value }))}
@@ -92,14 +93,14 @@ function WalletModal({ open, onClose, wallet }) {
                     />
                     {isEdit && (
                         <p className="mt-2 text-xs text-muted-foreground">
-                            Opening balance is locked after creation; live balance comes from transactions.
+                            {t('wallets.openingLocked')}
                         </p>
                     )}
                 </Field>
 
                 <div className="flex gap-2 justify-end pt-4 border-t border-border">
-                    <Button variant="light" onClick={onClose} isDisabled={create.isPending || update.isPending}>Cancel</Button>
-                    <Button color="primary" type="submit" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Wallet'}</Button>
+                    <Button variant="light" onClick={onClose} isDisabled={create.isPending || update.isPending}>{t('common.cancel')}</Button>
+                    <Button color="primary" type="submit" isLoading={create.isPending || update.isPending}>{isEdit ? t('common.saveChanges') : t('wallets.createWallet')}</Button>
                 </div>
             </form>
         </Modal>
@@ -112,6 +113,7 @@ export function Wallets() {
     const { data: walletsRaw = [], isLoading } = useCalculatedWallets();
     const { remove } = useWalletMutations();
     const toast = useToast();
+    const t = useT();
     const fmt = useFormatAmount();
     const { hideBalances, walletOrder } = useSettingsStore();
 
@@ -120,9 +122,9 @@ export function Wallets() {
     const handleDelete = async (wallet) => {
         try {
             await remove.mutateAsync(wallet.id);
-            toast('Wallet removed', 'success');
+            toast(t('wallets.removed'), 'success');
         } catch (err) {
-            toast(err instanceof Error && err.message ? err.message : 'Error deleting wallet', 'error');
+            toast(err instanceof Error && err.message ? err.message : t('wallets.deleteError'), 'error');
         }
         setConfirmDel(null);
     };
@@ -144,12 +146,12 @@ export function Wallets() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Wallets"
-                subtitle="Bank accounts, cash, cards and investments"
+                title={t('wallets.title')}
+                subtitle={t('wallets.subtitle')}
                 actions={
                     <>
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
-                            New wallet
+                            {t('wallets.newWallet')}
                         </Button>
                     </>
                 }
@@ -160,21 +162,21 @@ export function Wallets() {
                     <Tile inverse className="col-span-2 flex flex-col justify-between gap-6 sm:col-span-1">
                         <div className="flex items-center gap-2">
                             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/10"><WalletIcon className="h-4 w-4" /></span>
-                            <span className="text-sm font-medium">Total balance</span>
+                            <span className="text-sm font-medium">{t('wallets.totalBalance')}</span>
                         </div>
                         <div>
-                            <p className="text-xs text-inverse-foreground/60">{wallets.length} active wallet{wallets.length !== 1 ? 's' : ''}</p>
+                            <p className="text-xs text-inverse-foreground/60">{t(wallets.length === 1 ? 'wallets.activeOne' : 'wallets.active', { n: wallets.length })}</p>
                             <p className="mt-0.5 truncate text-3xl font-semibold tabular-nums tracking-tight"><CountUp value={totalBalance} format={fmtMasked} /></p>
                         </div>
                     </Tile>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
-                        <p className="text-sm font-medium">What you own</p>
-                        <p className="mt-4 text-xs text-muted-foreground sm:mt-6">Wallets above zero</p>
+                        <p className="text-sm font-medium">{t('wallets.own')}</p>
+                        <p className="mt-4 text-xs text-muted-foreground sm:mt-6">{t('wallets.ownHint')}</p>
                         <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{fmtMasked(assets)}</p>
                     </div>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
-                        <p className="text-sm font-medium">What you owe</p>
-                        <p className="mt-4 text-xs text-muted-foreground sm:mt-6">Below zero</p>
+                        <p className="text-sm font-medium">{t('wallets.owe')}</p>
+                        <p className="mt-4 text-xs text-muted-foreground sm:mt-6">{t('wallets.oweHint')}</p>
                         <p className={`mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl ${owed < 0 ? 'text-destructive' : ''}`}>{fmtMasked(owed)}</p>
                     </div>
                 </div>
@@ -186,16 +188,16 @@ export function Wallets() {
                 </div>
             ) : wallets.length === 0 ? (
                 <Tile>
-                    <EmptyState icon={WalletIcon} title="No wallets yet"
-                        description="Add your bank accounts, cards and cash to start tracking where your money is."
-                        action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Add first wallet</Button>} />
+                    <EmptyState icon={WalletIcon} title={t('wallets.emptyTitle')}
+                        description={t('wallets.emptyDesc')}
+                        action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>{t('wallets.addFirst')}</Button>} />
                 </Tile>
             ) : viewMode === 'list' ? (
-                <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={t('wallets.yours')} subtitle={t('wallets.yoursSub')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {wallets.map(acc => {
-                                const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
+                                const typeInfo = WALLET_TYPES.find(wt => wt.value === acc.type) || WALLET_TYPES[0];
                                 const isNegative = Number(acc.liveBalance) < 0;
                                 const Icon = typeInfo.icon;
                                 const share = assets > 0 && !isNegative ? (Number(acc.liveBalance) / assets) * 100 : 0;
@@ -206,22 +208,22 @@ export function Wallets() {
                                         </span>
                                         <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
                                             <p className="truncate font-medium">{acc.name}</p>
-                                            <p className="text-xs text-muted-foreground">{typeInfo.label}</p>
+                                            <p className="text-xs text-muted-foreground">{t(`wallets.types.${typeInfo.value}`)}</p>
                                         </div>
                                         <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
                                             {share > 0 && (
                                                 <>
-                                                    <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={`${acc.name} share`} />
+                                                    <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={t('dashboard.shareLabel', { name: acc.name })} />
                                                     <span className="w-10 text-right text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
                                                 </>
                                             )}
                                         </div>
                                         <p className={`shrink-0 text-right text-sm font-semibold tabular-nums ${isNegative ? 'text-destructive' : ''}`}>{fmtMasked(acc.liveBalance)}</p>
                                         <div className="flex shrink-0 gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${acc.name}`} title="Edit" onClick={() => setModal(acc)}>
+                                            <Button isIconOnly size="sm" variant="light" aria-label={t('wallets.editNamed', { name: acc.name })} title={t('common.edit')} onClick={() => setModal(acc)}>
                                                 <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                             </Button>
-                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${acc.name}`} title="Delete" onClick={() => setConfirmDel(acc)}>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('wallets.deleteNamed', { name: acc.name })} title={t('common.delete')} onClick={() => setConfirmDel(acc)}>
                                                 <TrashIcon className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -232,10 +234,10 @@ export function Wallets() {
                     </Tile>
                 </Panel>
             ) : (
-                <Panel title="Your wallets" subtitle="Live balances include every transaction" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={t('wallets.yours')} subtitle={t('wallets.yoursSub')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <div className="stagger grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                         {wallets.map(acc => {
-                            const typeInfo = WALLET_TYPES.find(t => t.value === acc.type) || WALLET_TYPES[0];
+                            const typeInfo = WALLET_TYPES.find(wt => wt.value === acc.type) || WALLET_TYPES[0];
                             const isNegative = Number(acc.liveBalance) < 0;
                             const Icon = typeInfo.icon;
                             const share = assets > 0 && !isNegative ? (Number(acc.liveBalance) / assets) * 100 : 0;
@@ -249,15 +251,15 @@ export function Wallets() {
                                             </span>
                                             <div className="min-w-0">
                                                 <h3 className="truncate font-medium leading-tight">{acc.name}</h3>
-                                                <p className="text-xs text-muted-foreground">{typeInfo.label}</p>
+                                                <p className="text-xs text-muted-foreground">{t(`wallets.types.${typeInfo.value}`)}</p>
                                             </div>
                                         </div>
                                         {/* Always visible on touch screens; revealed on hover/focus with a mouse. */}
                                         <div className="flex shrink-0 gap-1 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${acc.name}`} title="Edit" onClick={() => setModal(acc)}>
+                                            <Button isIconOnly size="sm" variant="light" aria-label={t('wallets.editNamed', { name: acc.name })} title={t('common.edit')} onClick={() => setModal(acc)}>
                                                 <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                             </Button>
-                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${acc.name}`} title="Delete" onClick={() => setConfirmDel(acc)}>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('wallets.deleteNamed', { name: acc.name })} title={t('common.delete')} onClick={() => setConfirmDel(acc)}>
                                                 <TrashIcon className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -268,7 +270,7 @@ export function Wallets() {
                                         </p>
                                         {share > 0 && (
                                             <div className="mt-3 flex items-center gap-2">
-                                                <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={`${acc.name} share`} />
+                                                <Progress value={Math.min(share, 100)} color="primary" size="sm" className="flex-1" aria-label={t('dashboard.shareLabel', { name: acc.name })} />
                                                 <span className="text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
                                             </div>
                                         )}
@@ -285,8 +287,8 @@ export function Wallets() {
             )}
             <ConfirmModal
                 open={!!confirmDel}
-                title={`Remove "${confirmDel?.name}"?`}
-                description="The wallet will be hidden from lists and balances. Its past transactions stay in history and still count toward income and expense reports."
+                title={t('wallets.removeTitle', { name: confirmDel?.name })}
+                description={t('wallets.removeDesc')}
                 onConfirm={() => handleDelete(confirmDel)}
                 onCancel={() => setConfirmDel(null)}
             />

@@ -42,7 +42,7 @@ import { viFilter } from "@/lib/filters";
 import { toISODate } from "@/lib/date";
 import { parseMoneyInput } from "@/lib/money";
 import { useSlidingIndicator } from "@/lib/motion";
-import { useT } from "@/hooks/useTranslation";
+import { useDateFormat, useT } from "@/hooks/useTranslation";
 import {
   Modal,
   AmountInput,
@@ -73,7 +73,7 @@ const getEmptyForm = () => ({
   linkedTransactionId: "",
 });
 
-const getErrorMessage = (err, fallback = "Error saving transaction") =>
+const getErrorMessage = (err, fallback) =>
   err instanceof Error && err.message ? err.message : fallback;
 
 function QuickBudgetModal({
@@ -85,18 +85,19 @@ function QuickBudgetModal({
   onSubmit,
   isSaving,
 }) {
+  const t = useT();
   return (
-    <Modal open={open} onClose={onClose} title="Create Budget" size="sm">
+    <Modal open={open} onClose={onClose} title={t("budgets.createBudget")} size="sm">
       <form onSubmit={onSubmit} className="pb-4 space-y-5">
         <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
           <p className="text-xs font-semibold text-muted-foreground">
-            Category
+            {t("common.category")}
           </p>
           <p className="mt-2 text-sm font-bold text-foreground">
-            {categoryName || "Selected category"}
+            {categoryName || t("dashboard.selectedCategory")}
           </p>
         </div>
-        <Field label="Monthly Budget Amount">
+        <Field label={t("tx.monthlyBudgetAmount")}>
           <AmountInput
             value={amount}
             onChange={(event) => onAmountChange(event.target.value)}
@@ -106,10 +107,10 @@ function QuickBudgetModal({
         </Field>
         <div className="flex justify-end gap-2 border-t border-border pt-4">
           <Button variant="light" onClick={onClose} isDisabled={isSaving}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button color="primary" type="submit" isLoading={isSaving}>
-            Create Budget
+            {t("budgets.createBudget")}
           </Button>
         </div>
       </form>
@@ -143,6 +144,8 @@ function SelectionBox({ isSelected, isIndeterminate = false, label, onChange }) 
 }
 
 export function TransactionModal({ open, onClose, transaction, onDelete }) {
+  const t = useT();
+  const fmtDate = useDateFormat();
   const { currency } = useSettingsStore();
   const sym = currency === "VND" ? "₫" : "$";
 
@@ -296,19 +299,19 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
     try {
       const parsedAmount = parseMoneyInput(form.amount);
       if (parsedAmount <= 0) {
-        throw new Error("Amount must be greater than 0.");
+        throw new Error(t("tx.errAmount"));
       }
       if (!form.walletId) {
-        throw new Error("Please choose a wallet.");
+        throw new Error(t("tx.errWallet"));
       }
       if (form.type !== "transfer" && !form.categoryId) {
-        throw new Error("Please choose a category.");
+        throw new Error(t("tx.errCategory"));
       }
       if (
         form.type === "transfer" &&
         (!form.toWalletId || form.toWalletId === form.walletId)
       ) {
-        throw new Error("Please choose a different destination wallet.");
+        throw new Error(t("tx.errDestination"));
       }
 
       if (isEdit) {
@@ -323,10 +326,10 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           contactId: form.contactId === OTHER_VALUE ? "" : form.contactId,
         });
       }
-      toast(`Transaction ${isEdit ? "updated" : "created"}!`, "success");
+      toast(t(isEdit ? "tx.updated" : "tx.created"), "success");
       onClose();
     } catch (err) {
-      toast(getErrorMessage(err), "error");
+      toast(getErrorMessage(err, t("tx.saveError")), "error");
     }
   };
 
@@ -343,11 +346,11 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
         rollover: false,
         startDate: `${budgetYear}-${String(budgetMonth).padStart(2, "0")}-01`,
       });
-      toast("Budget created for this category!", "success");
+      toast(t("tx.budgetCreated"), "success");
       setQuickBudgetOpen(false);
       setQuickBudgetAmount("");
     } catch (err) {
-      toast(getErrorMessage(err, "Error creating budget"), "error");
+      toast(getErrorMessage(err, t("tx.budgetError")), "error");
     }
   };
 
@@ -361,13 +364,13 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
     <Modal
       open={open}
       onClose={onClose}
-      title={isEdit ? "Edit transaction" : isDuplicate ? "Duplicate transaction" : "New transaction"}
+      title={isEdit ? t("tx.editTitle") : isDuplicate ? t("tx.duplicateTitle") : t("tx.newTitle")}
       size="lg"
     >
       <form onSubmit={handleSubmit} className="space-y-5">
         <TypeSwitch value={form.type} onChange={(type) => handleFormChange("type", type)} />
 
-        <Field label={`Amount (${sym})`}>
+        <Field label={t("tx.amountWith", { sym })}>
           <AmountInput
             placeholder="0"
             size="lg"
@@ -382,9 +385,9 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
         </Field>
 
         <div className="grid grid-cols-2 gap-3">
-          <Field label={form.type === "transfer" ? "From wallet" : "Wallet"}>
+          <Field label={form.type === "transfer" ? t("tx.fromWallet") : t("common.wallet")}>
             <Autocomplete
-              placeholder="Choose wallet"
+              placeholder={t("tx.chooseWallet")}
               defaultFilter={viFilter}
               selectedKey={form.walletId || null}
               onSelectionChange={(key) => handleFormChange("walletId", key || "")}
@@ -397,7 +400,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
               ))}
             </Autocomplete>
           </Field>
-          <Field label="Date">
+          <Field label={t("common.date")}>
             <CustomDatePicker
               value={form.date}
               onChange={(val) => handleFormChange("date", val)}
@@ -406,9 +409,9 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
         </div>
 
         {form.type === "transfer" ? (
-          <Field label="To wallet">
+          <Field label={t("tx.toWallet")}>
             <Autocomplete
-              placeholder="Choose destination"
+              placeholder={t("tx.chooseDestination")}
               defaultFilter={viFilter}
               selectedKey={form.toWalletId || null}
               onSelectionChange={(key) => handleFormChange("toWalletId", key || "")}
@@ -424,9 +427,9 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
             </Autocomplete>
           </Field>
         ) : (
-          <Field label="Category">
+          <Field label={t("common.category")}>
             <Autocomplete
-              placeholder="Choose category"
+              placeholder={t("tx.chooseCategory")}
               defaultFilter={viFilter}
               selectedKey={form.categoryId || null}
               onSelectionChange={(key) => handleFormChange("categoryId", key || "")}
@@ -444,19 +447,19 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           <div className="rounded-2xl bg-muted p-3.5">
             <div className="flex items-center justify-between gap-3 text-xs">
               <span className="font-medium text-foreground">
-                {activeBudget.category?.name || "Category"} budget
+                {t("tx.budgetNamed", { name: activeBudget.category?.name || t("common.category") })}
               </span>
               <span className="tabular-nums text-muted-foreground">
                 {Number(activeBudget.spent || 0).toLocaleString()} / {Number(activeBudget.amount || 0).toLocaleString()} {sym} · {activeBudgetPercent}%
               </span>
             </div>
-            <Progress value={Math.min(activeBudgetPercent, 100)} color={budgetTone} size="sm" className="mt-2" aria-label="Budget used" />
+            <Progress value={Math.min(activeBudgetPercent, 100)} color={budgetTone} size="sm" className="mt-2" aria-label={t("dashboard.budgetUsed")} />
           </div>
         )}
         {hasBudgetOpportunity && (
           <div className="flex items-center justify-between gap-3 rounded-2xl bg-warning/10 p-3.5">
             <p className="text-xs text-foreground">
-              No budget for this category in {format(parsedFormDate, "MMMM yyyy")}.
+              {t("tx.noBudgetIn", { month: fmtDate(parsedFormDate, "LLLL yyyy") })}
             </p>
             <Button
               type="button"
@@ -468,14 +471,14 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
                 setQuickBudgetOpen(true);
               }}
             >
-              Create budget
+              {t("budgets.createBudget")}
             </Button>
           </div>
         )}
         {isTravelCategory && (
-          <Field label="Trip">
+          <Field label={t("transactions.trip")}>
             <Autocomplete
-              placeholder="Choose trip"
+              placeholder={t("tx.chooseTrip")}
               defaultFilter={viFilter}
               selectedKey={form.tripId || null}
               onSelectionChange={(key) => handleFormChange("tripId", key || "")}
@@ -489,15 +492,15 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
           </Field>
         )}
 
-        <Field label="For who (contact)">
+        <Field label={t("tx.forWho")}>
           <Autocomplete
-            placeholder="Choose contact"
+            placeholder={t("tx.chooseContact")}
             defaultFilter={viFilter}
             selectedKey={form.contactId || null}
             onSelectionChange={(key) => handleFormChange("contactId", key || "")}
           >
-            <AutocompleteItem key={OTHER_VALUE} textValue="Khác">
-              Khác
+            <AutocompleteItem key={OTHER_VALUE} textValue={t("tx.other")}>
+              {t("tx.other")}
             </AutocompleteItem>
             {contacts.map((c) => (
               <AutocompleteItem key={c.id} textValue={c.name}>
@@ -514,14 +517,14 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
                 onChange={(e) => handleFormChange("isDebt", e.target.checked)}
                 className="h-4 w-4 accent-[var(--primary)]"
               />
-              Record as debt
+              {t("transactions.recordAsDebt")}
             </label>
           )}
         </Field>
 
-        <Field label="Note">
+        <Field label={t("tx.note")}>
           <Textarea
-            placeholder="What was it for?"
+            placeholder={t("tx.notePlaceholder")}
             value={form.description || ""}
             onChange={(e) => handleFormChange("description", e.target.value)}
             rows={3}
@@ -532,31 +535,29 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
         {canLinkRepayment && (
         <details className="group rounded-2xl bg-muted" open={hasExtraDetails || undefined}>
           <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-medium [&::-webkit-details-marker]:hidden">
-            More details
+            {t("tx.moreDetails")}
             <span className="text-xs font-normal text-muted-foreground">
-              Repayment
+              {t("tx.repayment")}
               <span className="ml-1 inline-block transition-transform group-open:rotate-180" aria-hidden="true">⌄</span>
             </span>
           </summary>
           <div className="space-y-4 px-4 pb-4">
             {canLinkRepayment && (
-              <Field label="Repayment for (optional)">
+              <Field label={t("tx.repaymentFor")}>
                 <Autocomplete
-                  placeholder="Choose an earlier expense"
+                  placeholder={t("tx.chooseEarlier")}
                   defaultFilter={viFilter}
                   selectedKey={form.linkedTransactionId || null}
                   onSelectionChange={(key) => handleFormChange("linkedTransactionId", key || "")}
                 >
                   {linkableExpenses.map((expense) => (
-                    <AutocompleteItem key={expense.id} textValue={expense.description || "Expense"}>
-                      {`${format(new Date(expense.date), "MMM d")} • ${Number(expense.amount).toLocaleString()} ${sym} • ${expense.description || "Expense"}`}
+                    <AutocompleteItem key={expense.id} textValue={expense.description || t("transactions.expense")}>
+                      {`${fmtDate(new Date(expense.date), "d MMM")} • ${Number(expense.amount).toLocaleString()} ${sym} • ${expense.description || t("transactions.expense")}`}
                     </AutocompleteItem>
                   ))}
                 </Autocomplete>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Money coming back from an earlier expense (a loan repaid, a
-                  shared bill settled). Linking it keeps spending reports from
-                  counting it twice.
+                  {t("tx.repaymentHint")}
                 </p>
               </Field>
             )}
@@ -566,7 +567,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
 
         {linkedGoals.length > 0 && (
           <div className="rounded-2xl bg-success/10 p-3.5">
-            <p className="text-xs font-medium text-foreground">Goals funded by this wallet</p>
+            <p className="text-xs font-medium text-foreground">{t("tx.goalsFunded")}</p>
             <ul className="mt-2 space-y-1">
               {linkedGoals.map((goal) => (
                 <li key={goal.id} className="flex items-center justify-between gap-3 text-xs">
@@ -584,8 +585,8 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
               isIconOnly
               color="danger"
               variant="flat"
-              aria-label="Delete transaction"
-              title="Delete transaction"
+              aria-label={t("transactions.deleteTitle")}
+              title={t("transactions.deleteTitle")}
               onPress={() => onDelete(txData.id)}
               isDisabled={isSaving}
             >
@@ -593,10 +594,10 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
             </Button>
           )}
           <Button variant="light" className="ml-auto hidden sm:inline-flex" onPress={onClose} isDisabled={isSaving}>
-            Cancel
+            {t("common.cancel")}
           </Button>
           <Button color="primary" type="submit" size="lg" className="flex-1 sm:h-10 sm:flex-none sm:text-sm" isLoading={isSaving}>
-            {isEdit ? "Save changes" : isDuplicate ? "Duplicate" : "Add transaction"}
+            {isEdit ? t("common.saveChanges") : isDuplicate ? t("transactions.duplicate") : t("transactions.addTransaction")}
           </Button>
         </div>
       </form>
@@ -616,17 +617,18 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
 }
 
 const TYPE_OPTIONS = [
-  { key: "expense", label: "Expense", active: "text-destructive dark:text-red-400" },
-  { key: "income", label: "Income", active: "text-success dark:text-green-400" },
-  { key: "transfer", label: "Transfer", active: "text-foreground" },
+  { key: "expense", active: "text-destructive dark:text-red-400" },
+  { key: "income", active: "text-success dark:text-green-400" },
+  { key: "transfer", active: "text-foreground" },
 ];
 
 function TypeSwitch({ value, onChange }) {
+  const t = useT();
   const groupRef = React.useRef(null);
   // the white pill springs to the chosen type
   const pillRef = useSlidingIndicator(groupRef, '[aria-checked="true"]', [value]);
   return (
-    <div ref={groupRef} role="radiogroup" aria-label="Transaction type" className="relative grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
+    <div ref={groupRef} role="radiogroup" aria-label={t("tx.typeLabel")} className="relative grid grid-cols-3 gap-1 rounded-full bg-muted p-1">
       <span ref={pillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-raised opacity-0 shadow-sm" />
       {TYPE_OPTIONS.map((option) => {
         const checked = value === option.key;
@@ -639,7 +641,7 @@ function TypeSwitch({ value, onChange }) {
             onClick={() => onChange(option.key)}
             className={`relative z-[1] h-10 rounded-full text-sm font-medium transition-colors ${checked ? option.active : "text-muted-foreground hover:text-foreground"}`}
           >
-            {option.label}
+            {t(`transactions.${option.key}`)}
           </button>
         );
       })}
@@ -1072,6 +1074,7 @@ export function Transactions() {
   const [filtersOpen, setFiltersOpen] = useState(false);
   const toast = useToast();
   const t = useT();
+  const fmtDate = useDateFormat();
   const routeDraftTransaction = location.state?.openTransaction || null;
   const activeModal = modal || routeDraftTransaction;
 
@@ -1256,7 +1259,7 @@ export function Transactions() {
       case "select":
         return (
           <SelectionBox
-            label={`Select transaction ${tx.description || tx.id}`}
+            label={t("tx.selectRow", { name: tx.description || tx.id })}
             isSelected={!!tx.isSelected}
             onChange={() => toggleRowSelection(tx.id)}
           />
@@ -1265,10 +1268,10 @@ export function Transactions() {
         return (
           <div className="flex flex-col">
             <p className="text-sm font-medium text-foreground">
-              {format(parseISO(tx.date), "MMM d, yyyy")}
+              {fmtDate(parseISO(tx.date), "d MMM yyyy")}
             </p>
             <p className="text-xs text-muted-foreground capitalize">
-              {format(parseISO(tx.date), "EEEE")}
+              {fmtDate(parseISO(tx.date), "EEEE")}
             </p>
           </div>
         );
@@ -1291,7 +1294,7 @@ export function Transactions() {
         return (
           <span className="inline-flex items-center gap-2 text-sm">
             <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: tx.category?.color || "var(--muted-foreground)" }} />
-            <span className="truncate">{tx.category?.name || "Uncategorized"}</span>
+            <span className="truncate">{tx.category?.name || t("common.uncategorized")}</span>
           </span>
         );
       case "contact":
@@ -1300,12 +1303,12 @@ export function Transactions() {
             <span className="text-sm">{tx.contact?.name || "—"}</span>
             {tx.is_debt && (
               <Chip size="sm" color="primary" className="h-5">
-                Debt
+                {t("tx.debt")}
               </Chip>
             )}
             {tx.linked_transaction_id && (
               <Chip size="sm" color="success" className="h-5">
-                Repayment
+                {t("tx.repayment")}
               </Chip>
             )}
           </div>
@@ -1322,7 +1325,7 @@ export function Transactions() {
       case "actions":
         return (
           <div className="relative flex items-center gap-1">
-            <Tooltip content="Edit">
+            <Tooltip content={t("common.edit")}>
               <Button
                 isIconOnly
                 size="sm"
@@ -1332,7 +1335,7 @@ export function Transactions() {
                 <PencilIcon className="h-4 w-4 text-muted-foreground" />
               </Button>
             </Tooltip>
-            <Tooltip content="Duplicate">
+            <Tooltip content={t("transactions.duplicate")}>
               <Button
                 isIconOnly
                 size="sm"
@@ -1342,7 +1345,7 @@ export function Transactions() {
                 <DocumentDuplicateIcon className="h-4 w-4 text-muted-foreground" />
               </Button>
             </Tooltip>
-            <Tooltip color="danger" content="Delete">
+            <Tooltip color="danger" content={t("common.delete")}>
               <Button
                 isIconOnly
                 size="sm"
@@ -1358,26 +1361,26 @@ export function Transactions() {
       default:
         return cellValue;
     }
-  }, [toggleRowSelection]);
+  }, [toggleRowSelection, t, fmtDate]);
 
   const columns = useMemo(
     () =>
       [
         { id: "select", size: 56 },
-        { id: "date", header: "Date", size: 140 },
-        { id: "wallet", header: "Wallet", size: 120 },
-        { id: "amount", header: "Type / Amount", size: 150 },
-        { id: "category", header: "Category", size: 150 },
-        { id: "contact", header: "Contact", size: 150 },
-        { id: "description", header: "Description" },
-        { id: "actions", header: "Actions", size: 96 },
+        { id: "date", header: t("common.date"), size: 140 },
+        { id: "wallet", header: t("common.wallet"), size: 120 },
+        { id: "amount", header: t("tx.typeAmount"), size: 150 },
+        { id: "category", header: t("common.category"), size: 150 },
+        { id: "contact", header: t("transactions.contact"), size: 150 },
+        { id: "description", header: t("tx.note") },
+        { id: "actions", header: t("transactions.actions"), size: 96 },
       ].map((col) => ({
         ...col,
         header:
           col.id === "select"
             ? () => (
                 <SelectionBox
-                  label="Select all visible transactions"
+                  label={t("tx.selectAll")}
                   isSelected={allVisibleSelected}
                   isIndeterminate={someVisibleSelected}
                   onChange={toggleVisibleSelection}
@@ -1386,7 +1389,7 @@ export function Transactions() {
             : col.header,
         cell: ({ row }) => renderCell(row.original, col.id),
       })),
-    [allVisibleSelected, someVisibleSelected, toggleVisibleSelection, renderCell],
+    [allVisibleSelected, someVisibleSelected, toggleVisibleSelection, renderCell, t],
   );
 
   const handleModalClose = React.useCallback(() => {
@@ -1413,8 +1416,8 @@ export function Transactions() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Transactions"
-        subtitle="Every expense, income and transfer in one place"
+        title={t("transactions.title")}
+        subtitle={t("tx.subtitle")}
         actions={
           <>
             <Button
@@ -1422,7 +1425,7 @@ export function Transactions() {
               startContent={<ArrowDownTrayIcon className="h-4 w-4" />}
               onClick={handleExport}
             >
-              Export
+              {t("tx.export")}
             </Button>
             <Button
               color="primary"
@@ -1430,15 +1433,15 @@ export function Transactions() {
               startContent={<PlusIcon className="h-4 w-4" />}
               onClick={() => setModal("new")}
             >
-              Add transaction
+              {t("transactions.addTransaction")}
             </Button>
           </>
         }
       />
 
       <Panel
-        title="All transactions"
-        subtitle={data?.total != null ? `${data.total.toLocaleString()} results` : undefined}
+        title={t("tx.allTransactions")}
+        subtitle={data?.total != null ? t("tx.results", { n: data.total.toLocaleString() }) : undefined}
         actions={
           <Button
             size="sm"
@@ -1448,15 +1451,15 @@ export function Transactions() {
             aria-expanded={filtersOpen}
             onPress={() => setFiltersOpen((v) => !v)}
           >
-            Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
+            {t("tx.filters")}{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ""}
           </Button>
         }
       >
         <div className="space-y-3 px-1 pb-3">
           <Input
             isClearable
-            placeholder="Search description…"
-            aria-label="Search description"
+            placeholder={t("tx.searchPlaceholder")}
+            aria-label={t("tx.searchLabel")}
             startContent={<MagnifyingGlassIcon className="h-4 w-4 text-muted-foreground" />}
             value={filters.search}
             onValueChange={(v) => updateFilter("search", v)}
@@ -1464,20 +1467,20 @@ export function Transactions() {
           />
           <div className={`${filtersOpen ? "grid" : "hidden"} grid-cols-1 gap-3 sm:grid-cols-2 md:grid md:grid-cols-3 xl:grid-cols-5`}>
             <Select
-              aria-label="Transaction type"
-              placeholder="Type"
+              aria-label={t("tx.typeLabel")}
+              placeholder={t("transactions.type")}
               triggerClassName="border-transparent"
               selectedKeys={[filters.type]}
               onSelectionChange={(keys) => updateFilter("type", Array.from(keys)[0])}
             >
-              <SelectItem key="all">All types</SelectItem>
-              <SelectItem key="income">Income</SelectItem>
-              <SelectItem key="expense">Expense</SelectItem>
-              <SelectItem key="transfer">Transfer</SelectItem>
+              <SelectItem key="all">{t("transactions.allTypes")}</SelectItem>
+              <SelectItem key="income">{t("transactions.income")}</SelectItem>
+              <SelectItem key="expense">{t("transactions.expense")}</SelectItem>
+              <SelectItem key="transfer">{t("transactions.transfer")}</SelectItem>
             </Select>
             <Autocomplete
-              placeholder="All wallets"
-              aria-label="Filter by wallet"
+              placeholder={t("dashboard.allWallets")}
+              aria-label={t("tx.filterWallet")}
               defaultFilter={viFilter}
               selectedKey={filters.walletId === "all" ? null : filters.walletId}
               onSelectionChange={(key) => updateFilter("walletId", key || "all")}
@@ -1489,8 +1492,8 @@ export function Transactions() {
               ))}
             </Autocomplete>
             <Autocomplete
-              placeholder="All categories"
-              aria-label="Filter by category"
+              placeholder={t("travel.allCategories")}
+              aria-label={t("tx.filterCategory")}
               defaultFilter={viFilter}
               selectedKey={filters.categoryId === "all" ? null : filters.categoryId}
               onSelectionChange={(key) => updateFilter("categoryId", key || "all")}
@@ -1502,8 +1505,8 @@ export function Transactions() {
               ))}
             </Autocomplete>
             <Autocomplete
-              placeholder="All contacts"
-              aria-label="Filter by contact"
+              placeholder={t("tx.allContacts")}
+              aria-label={t("tx.filterContact")}
               defaultFilter={viFilter}
               selectedKey={filters.contactId === "all" ? null : filters.contactId}
               onSelectionChange={(key) => updateFilter("contactId", key || "all")}
@@ -1515,27 +1518,27 @@ export function Transactions() {
               ))}
             </Autocomplete>
             <Select
-              aria-label="Sort by"
-              placeholder="Sort by"
+              aria-label={t("tx.sortBy")}
+              placeholder={t("tx.sortBy")}
               triggerClassName="border-transparent"
               selectedKeys={[filters.sortDate]}
               onSelectionChange={(keys) => updateFilter("sortDate", Array.from(keys)[0])}
             >
-              <SelectItem key={TRANSACTION_SORT_MODES.NEWEST}>Newest first</SelectItem>
-              <SelectItem key={TRANSACTION_SORT_MODES.OLDEST}>Oldest first</SelectItem>
-              <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_NEWEST}>Recently updated</SelectItem>
-              <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_OLDEST}>Least recently updated</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.NEWEST}>{t("tx.newestFirst")}</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.OLDEST}>{t("tx.oldestFirst")}</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_NEWEST}>{t("travel.updatedNewest")}</SelectItem>
+              <SelectItem key={TRANSACTION_SORT_MODES.UPDATED_OLDEST}>{t("travel.updatedOldest")}</SelectItem>
             </Select>
           </div>
 
           {(filters.dateFrom || filters.dateTo) && (
             <div className="flex items-center justify-between gap-3 rounded-full bg-card py-1.5 pl-4 pr-1.5 text-sm">
               <span>
-                Showing{" "}
+                {t("tx.showing")}{" "}
                 <span className="font-medium">
                   {filters.dateFrom && filters.dateTo
-                    ? format(parseISO(filters.dateFrom), "MMMM yyyy")
-                    : "the selected period"}
+                    ? fmtDate(parseISO(filters.dateFrom), "LLLL yyyy")
+                    : t("tx.selectedPeriod")}
                 </span>
               </span>
               <Button
@@ -1546,7 +1549,7 @@ export function Transactions() {
                   setPage(1);
                 }}
               >
-                Clear period
+                {t("tx.clearPeriod")}
               </Button>
             </div>
           )}
@@ -1583,7 +1586,7 @@ export function Transactions() {
                 {t("common.delete")}
               </Button>
               <Button size="sm" variant="light" className="text-inverse-foreground hover:bg-white/10" onPress={clearBulkSelection}>
-                Clear
+                {t("ui.clear")}
               </Button>
             </div>
           </div>
@@ -1592,7 +1595,7 @@ export function Transactions() {
         {/* Desktop: full table */}
         <div className="hidden overflow-hidden rounded-[22px] bg-card md:block">
           <DataTable
-            ariaLabel="Transactions table"
+            ariaLabel={t("tx.tableLabel")}
             columns={columns}
             data={tableRows}
             isLoading={isLoading}
@@ -1602,8 +1605,8 @@ export function Transactions() {
             empty={
               <EmptyState
                 icon={ArrowsRightLeftIcon}
-                title="No transactions found"
-                description="Adjust your filters or add a new transaction."
+                title={t("tx.noneFound")}
+                description={t("tx.noneFoundDesc")}
               />
             }
           />
@@ -1621,15 +1624,15 @@ export function Transactions() {
             <div className="rounded-[22px] bg-card">
               <EmptyState
                 icon={ArrowsRightLeftIcon}
-                title="No transactions found"
-                description="Adjust your filters or add a new transaction."
+                title={t("tx.noneFound")}
+                description={t("tx.noneFoundDesc")}
               />
             </div>
           ) : (
             dayGroups.map((group) => (
               <section key={group.key} className="rounded-[22px] bg-card p-2">
                 <h3 className="px-2 pb-1 pt-1.5 text-xs font-medium text-muted-foreground">
-                  {group.key ? format(parseISO(group.key), "EEEE, MMM d") : "No date"}
+                  {group.key ? fmtDate(parseISO(group.key), "EEEE, d MMM") : t("tx.noDate")}
                 </h3>
                 <ul>
                   {group.items.map((tx) => (
@@ -1654,12 +1657,12 @@ export function Transactions() {
                         </span>
                         <span className="min-w-0 flex-1">
                           <span className="block truncate text-sm font-medium">
-                            {tx.description || tx.category?.name || (tx.type === "transfer" ? "Transfer" : "Transaction")}
+                            {tx.description || tx.category?.name || (tx.type === "transfer" ? t("transactions.transfer") : t("common.transaction"))}
                           </span>
                           <span className="block truncate text-xs text-muted-foreground">
                             {tx.type === "transfer"
                               ? `${tx.wallet?.name || "—"} → ${tx.to_wallet?.name || "—"}`
-                              : `${tx.category?.name || "Uncategorized"} · ${tx.wallet?.name || "—"}`}
+                              : `${tx.category?.name || t("common.uncategorized")} · ${tx.wallet?.name || "—"}`}
                             {tx.contact?.name ? ` · ${tx.contact.name}` : ""}
                           </span>
                         </span>
@@ -1710,14 +1713,14 @@ export function Transactions() {
       )}
       <ConfirmModal
         open={!!confirmDel}
-        title="Delete Transaction"
-        description="This will permanently delete the transaction and reverse the wallet balance."
+        title={t("transactions.deleteTitle")}
+        description={t("transactions.deleteDesc")}
         onConfirm={handleDelete}
         onCancel={() => setConfirmDel(null)}
       />
       <ConfirmModal
         open={confirmBulkDel}
-        title="Delete Selected Transactions"
+        title={t("tx.deleteSelected")}
         description={t("transactions.bulkDeleteDesc").replace(
           "{count}",
           selectedCount,

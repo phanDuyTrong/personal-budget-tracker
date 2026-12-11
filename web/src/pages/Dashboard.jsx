@@ -6,7 +6,7 @@ import { useCalculatedWallets } from '@/features/wallets/hooks';
 import { useCategories } from '@/features/categories/hooks';
 import { useTransactions } from '@/features/transactions/hooks';
 import { TRANSACTION_SORT_MODES, sortTransactionsForDisplay } from '@/features/transactions/sort';
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useDateFormat, useFormatAmount, useT } from '@/hooks/useTranslation';
 import { AmountDisplay, CategoryBadge, CountUp, Delta, DynamicIcon, EmptyState, Modal, PageHeader, Panel, RingProgress, TableSkeleton, Tile } from '@/components/ui';
 import { Sparkline } from '@/components/ui/Sparkline';
 import { Skeleton } from "@/components/ui/compat";
@@ -23,7 +23,6 @@ import {
     EyeSlashIcon,
     PlusIcon,
 } from '@heroicons/react/24/outline';
-import { format } from 'date-fns';
 import { useNavigate } from 'react-router-dom';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { TrendChart } from '@/components/dashboard/TrendChart';
@@ -67,6 +66,8 @@ function BudgetHealthModal({
     categoryTree,
     navigateToTransactions,
 }) {
+    const t = useT();
+    const fmtDate = useDateFormat();
     const [sortMode, setSortMode] = useState('spent-desc');
     const [selectedBudgetId, setSelectedBudgetId] = useState(null);
 
@@ -107,14 +108,14 @@ function BudgetHealthModal({
         () => sortTransactionsForDisplay(transactionPage?.data || [], TRANSACTION_SORT_MODES.NEWEST),
         [transactionPage],
     );
-    const selectedLabel = selectedBudget?.category?.name || 'Selected category';
+    const selectedLabel = selectedBudget?.category?.name || t('dashboard.selectedCategory');
 
     return (
-        <Modal open={open} onClose={onClose} title="Budget Health Explorer" size="5xl">
+        <Modal open={open} onClose={onClose} title={t('dashboard.explorerTitle')} size="5xl">
             <div className="space-y-6">
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
                     <Select
-                        aria-label="Select month"
+                        aria-label={t('dashboard.selectMonth')}
                         selectedKeys={[`${month}`]}
                         onSelectionChange={(keys) => onMonthChange(Number(Array.from(keys)[0]))}
                         variant="flat"
@@ -126,7 +127,7 @@ function BudgetHealthModal({
                         ))}
                     </Select>
                     <Select
-                        aria-label="Select year"
+                        aria-label={t('dashboard.selectYear')}
                         selectedKeys={[`${year}`]}
                         onSelectionChange={(keys) => onYearChange(Number(Array.from(keys)[0]))}
                         variant="flat"
@@ -138,22 +139,22 @@ function BudgetHealthModal({
                         ))}
                     </Select>
                     <Select
-                        aria-label="Sort budget health"
+                        aria-label={t('dashboard.sortBudgets')}
                         selectedKeys={[sortMode]}
                         onSelectionChange={(keys) => setSortMode(Array.from(keys)[0])}
                         variant="flat"
                     >
-                        <SelectItem key="spent-desc" textValue="Highest spending first">
-                            Highest spending
+                        <SelectItem key="spent-desc" textValue={t('dashboard.sortSpentDesc')}>
+                            {t('dashboard.sortSpentDesc')}
                         </SelectItem>
-                        <SelectItem key="spent-asc" textValue="Lowest spending first">
-                            Lowest spending
+                        <SelectItem key="spent-asc" textValue={t('dashboard.sortSpentAsc')}>
+                            {t('dashboard.sortSpentAsc')}
                         </SelectItem>
-                        <SelectItem key="budget-desc" textValue="Highest budget first">
-                            Highest budget
+                        <SelectItem key="budget-desc" textValue={t('dashboard.sortBudgetDesc')}>
+                            {t('dashboard.sortBudgetDesc')}
                         </SelectItem>
-                        <SelectItem key="budget-asc" textValue="Lowest budget first">
-                            Lowest budget
+                        <SelectItem key="budget-asc" textValue={t('dashboard.sortBudgetAsc')}>
+                            {t('dashboard.sortBudgetAsc')}
                         </SelectItem>
                     </Select>
                 </div>
@@ -162,11 +163,11 @@ function BudgetHealthModal({
                     <div className="space-y-3 min-w-0">
                         <div className="flex items-center justify-between">
                             <div>
-                                <p className="text-sm font-medium text-foreground">Budget list</p>
-                                <p className="text-sm text-muted-foreground">{format(new Date(year, month, 1), 'MMMM yyyy')}</p>
+                                <p className="text-sm font-medium text-foreground">{t('dashboard.budgetList')}</p>
+                                <p className="text-sm text-muted-foreground">{fmtDate(new Date(year, month, 1), 'LLLL yyyy')}</p>
                             </div>
                             <Chip size="sm" variant="flat">
-                                {sortedBudgets.length} items
+                                {t('dashboard.itemCount', { n: sortedBudgets.length })}
                             </Chip>
                         </div>
                         {loading ? (
@@ -177,8 +178,8 @@ function BudgetHealthModal({
                             </div>
                         ) : sortedBudgets.length === 0 ? (
                             <EmptyState
-                                title="No active budgets"
-                                description="Pick a different month or year to inspect budget usage."
+                                title={t('dashboard.noActiveBudgets')}
+                                description={t('dashboard.noActiveBudgetsDesc')}
                             />
                         ) : (
                             <div className="max-h-[60vh] space-y-2 overflow-auto p-1">
@@ -202,12 +203,12 @@ function BudgetHealthModal({
                                                     stroke={6}
                                                     value={Number(budget.percentage || 0)}
                                                     tone={budget.percentage > 90 ? 'danger' : budget.percentage > 75 ? 'warning' : 'success'}
-                                                    label={`${budget.category?.name} budget used`}
+                                                    label={t('dashboard.budgetUsedLabel', { name: budget.category?.name })}
                                                 >
                                                     <span className="text-[11px] font-semibold tabular-nums">{Number(budget.percentage || 0).toFixed(0)}%</span>
                                                 </RingProgress>
                                                 <div className="min-w-0 flex-1">
-                                                    <p className="truncate font-medium text-foreground">{budget.category?.name || 'Unknown'}</p>
+                                                    <p className="truncate font-medium text-foreground">{budget.category?.name || t('common.unknown')}</p>
                                                     <p className="truncate text-xs tabular-nums text-muted-foreground">
                                                         <span className="font-medium text-foreground">{formatAmount(budget.spent)}</span> / {formatAmount(budget.amount)}
                                                     </p>
@@ -229,20 +230,20 @@ function BudgetHealthModal({
                                     stroke={8}
                                     value={Number(selectedBudget.percentage || 0)}
                                     tone={selectedBudget.percentage > 90 ? 'danger' : selectedBudget.percentage > 75 ? 'warning' : 'success'}
-                                    label="Selected budget used"
+                                    label={t('dashboard.selectedBudgetUsed')}
                                 >
                                     <span className="text-sm font-semibold tabular-nums">{Number(selectedBudget.percentage || 0).toFixed(0)}%</span>
                                 </RingProgress>
                             )}
                             <div>
-                                <p className="text-xs text-muted-foreground">Selected budget</p>
+                                <p className="text-xs text-muted-foreground">{t('dashboard.selectedBudget')}</p>
                                 <h3 className="mt-1 text-2xl font-semibold tracking-tight text-foreground">
                                     {selectedLabel}
                                 </h3>
                                 <p className="text-sm text-muted-foreground">
                                     {selectedBudget
-                                        ? `${formatAmount(selectedBudget.spent)} spent of ${formatAmount(selectedBudget.amount)}`
-                                        : 'Choose a budget to inspect its transactions.'}
+                                        ? t('dashboard.spentOf', { spent: formatAmount(selectedBudget.spent), total: formatAmount(selectedBudget.amount) })
+                                        : t('dashboard.chooseBudget')}
                                 </p>
                             </div>
                             </div>
@@ -252,35 +253,35 @@ function BudgetHealthModal({
                                     variant="flat"
                                     onPress={() => navigateToTransactions(selectedBudget)}
                                 >
-                                    Open in Transactions
+                                    {t('dashboard.openInTransactions')}
                                 </Button>
                             )}
                         </div>
 
                         {!selectedBudget ? (
                             <EmptyState
-                                title="Pick a budget"
-                                description="Select any budget on the left to see the transaction table."
+                                title={t('dashboard.pickBudget')}
+                                description={t('dashboard.pickBudgetDesc')}
                             />
                         ) : txLoading ? (
                             <TableSkeleton rows={6} cols={6} />
                         ) : txRows.length === 0 ? (
                             <EmptyState
-                                title="No transactions in this budget"
-                                description="There are no expense transactions for this category in the selected month."
+                                title={t('dashboard.noBudgetTx')}
+                                description={t('dashboard.noBudgetTxDesc')}
                             />
                         ) : (
                             <div className="overflow-hidden rounded-3xl bg-card">
                                 <div className="flex items-center justify-between border-b border-border px-4 py-3 text-xs text-muted-foreground sm:px-5">
-                                    <span>{txRows.length} transaction{txRows.length === 1 ? '' : 's'}</span>
-                                    <span>Amount</span>
+                                    <span>{t(txRows.length === 1 ? 'dashboard.txCountOne' : 'dashboard.txCount', { n: txRows.length })}</span>
+                                    <span>{t('common.amount')}</span>
                                 </div>
                                 <ul className="max-h-[52vh] divide-y divide-border overflow-y-auto">
                                     {txRows.map((tx) => (
                                         <li key={tx.id} className="flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
                                             <div className="hidden w-20 shrink-0 sm:block">
-                                                <p className="text-sm font-medium tabular-nums">{format(new Date(tx.date), 'MMM d')}</p>
-                                                <p className="text-xs text-muted-foreground">{format(new Date(tx.date), 'EEE')}</p>
+                                                <p className="text-sm font-medium tabular-nums">{fmtDate(new Date(tx.date), 'd MMM')}</p>
+                                                <p className="text-xs text-muted-foreground">{fmtDate(new Date(tx.date), 'EEE')}</p>
                                             </div>
                                             <span
                                                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
@@ -290,10 +291,10 @@ function BudgetHealthModal({
                                             </span>
                                             <div className="min-w-0 flex-1">
                                                 <p className="truncate text-sm font-medium" title={tx.description || undefined}>
-                                                    {tx.description || tx.category?.name || 'Transaction'}
+                                                    {tx.description || tx.category?.name || t('common.transaction')}
                                                 </p>
                                                 <p className="truncate text-xs text-muted-foreground">
-                                                    <span className="sm:hidden">{format(new Date(tx.date), 'MMM d')} · </span>
+                                                    <span className="sm:hidden">{fmtDate(new Date(tx.date), 'd MMM')} · </span>
                                                     {[tx.wallet?.name, tx.contact?.name].filter(Boolean).join(' · ') || '—'}
                                                 </p>
                                             </div>
@@ -313,6 +314,7 @@ function BudgetHealthModal({
 const formatPercent = (n) => `${n.toFixed(1)}%`;
 
 function StatTile({ icon: Icon, label, value, display, delta, good, trend, dataKey, color, fill, inverse = false, loading }) {
+    const t = useT();
     return (
         <Tile inverse={inverse} className="flex min-w-0 flex-col gap-3">
             <div className="flex items-center gap-2">
@@ -322,7 +324,7 @@ function StatTile({ icon: Icon, label, value, display, delta, good, trend, dataK
                 <span className="text-sm font-medium">{label}</span>
             </div>
             <div className="min-w-0">
-                {typeof delta === 'number' ? <Delta value={delta} good={good} /> : <span className={`text-xs ${inverse ? 'text-white/60' : 'text-muted-foreground'}`}>All wallets</span>}
+                {typeof delta === 'number' ? <Delta value={delta} good={good} /> : <span className={`text-xs ${inverse ? 'text-white/60' : 'text-muted-foreground'}`}>{t('dashboard.allWallets')}</span>}
                 {loading ? (
                     <Skeleton className="mt-1 h-7 w-3/4 rounded-lg" />
                 ) : (
@@ -349,6 +351,7 @@ function MiniStat({ icon: Icon, label, value, display, note, loading }) {
 
 // Net worth hero: its own card with a gradient derived from the chosen accent.
 function NetWorthCard({ value, display, walletCount, trend, loading, onOpen }) {
+    const t = useT();
     return (
         <section className="hero-gradient rounded-[28px] p-5 sm:p-6">
             <div className="flex items-start justify-between gap-3">
@@ -357,15 +360,15 @@ function NetWorthCard({ value, display, walletCount, trend, loading, onOpen }) {
                         <WalletIcon className="h-4 w-4" />
                     </span>
                     <div>
-                        <p className="text-sm font-medium">Net worth</p>
-                        <p className="text-xs text-white/65">{walletCount} wallet{walletCount === 1 ? '' : 's'} combined</p>
+                        <p className="text-sm font-medium">{t('dashboard.netWorthTitle')}</p>
+                        <p className="text-xs text-white/65">{t(walletCount === 1 ? 'dashboard.walletsCombinedOne' : 'dashboard.walletsCombined', { n: walletCount })}</p>
                     </div>
                 </div>
                 <button
                     type="button"
                     onClick={onOpen}
-                    aria-label="Open wallets"
-                    title="Open wallets"
+                    aria-label={t('dashboard.openWallets')}
+                    title={t('dashboard.openWallets')}
                     className="flex h-9 w-9 items-center justify-center rounded-full bg-white/15 ring-1 ring-white/20 transition-colors hover:bg-white/25"
                 >
                     <ArrowUpRightIcon className="h-4 w-4" />
@@ -387,6 +390,8 @@ function NetWorthCard({ value, display, walletCount, trend, loading, onOpen }) {
 
 export function Dashboard() {
     const fmt = useFormatAmount();
+    const t = useT();
+    const fmtDate = useDateFormat();
     const navigate = useNavigate();
     const { hideBalances, setHideBalances } = useSettingsStore();
     const { data: categoryTree = [] } = useCategories();
@@ -437,11 +442,7 @@ export function Dashboard() {
         [budgetHealth],
     );
 
-    const months = Array.from({ length: 12 }, (_, i) => {
-        const d = new Date();
-        d.setMonth(i);
-        return d.toLocaleString('en-US', { month: 'long' });
-    });
+    const months = Array.from({ length: 12 }, (_, i) => fmtDate(new Date(2000, i, 1), 'LLLL'));
 
     const years = Array.from({ length: 5 }, (_, i) => new Date().getFullYear() - i);
 
@@ -457,28 +458,28 @@ export function Dashboard() {
     };
 
     const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Ho_Chi_Minh' }).format(new Date()));
-    const greeting = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
-    const monthLabel = format(new Date(dashYear, dashMonth, 1), 'MMMM yyyy');
+    const greeting = t(hour < 12 ? 'dashboard.goodMorning' : hour < 18 ? 'dashboard.goodAfternoon' : 'dashboard.goodEvening');
+    const monthLabel = fmtDate(new Date(dashYear, dashMonth, 1), 'LLLL yyyy');
     const recentTx = recentPage?.data || [];
 
     return (
         <div className="space-y-6">
             <PageHeader
                 title={greeting}
-                subtitle={`Here is where your money stands for ${monthLabel}.`}
+                subtitle={t('dashboard.greetingSub', { month: monthLabel })}
                 actions={
                     <>
                         <Button
                             isIconOnly
                             color="surface"
-                            aria-label={hideBalances ? 'Show amounts' : 'Hide amounts'}
-                            title={hideBalances ? 'Show amounts' : 'Hide amounts'}
+                            aria-label={t(hideBalances ? 'dashboard.showAmounts' : 'dashboard.hideAmounts')}
+                            title={t(hideBalances ? 'dashboard.showAmounts' : 'dashboard.hideAmounts')}
                             onPress={toggleBalanceVisibility}
                         >
                             {hideBalances ? <EyeIcon className="h-5 w-5" /> : <EyeSlashIcon className="h-5 w-5" />}
                         </Button>
                         <Select
-                            aria-label="Select month"
+                            aria-label={t('dashboard.selectMonth')}
                             className="w-36"
                             triggerClassName="rounded-full border-transparent"
                             selectedKeys={[`${dashMonth}`]}
@@ -489,7 +490,7 @@ export function Dashboard() {
                             ))}
                         </Select>
                         <Select
-                            aria-label="Select year"
+                            aria-label={t('dashboard.selectYear')}
                             className="w-24"
                             triggerClassName="rounded-full border-transparent"
                             selectedKeys={[`${dashYear}`]}
@@ -505,7 +506,7 @@ export function Dashboard() {
                             startContent={<PlusIcon className="h-4 w-4" />}
                             onPress={() => navigate('/transactions', { state: { openTransaction: 'new' } })}
                         >
-                            Add transaction
+                            {t('transactions.addTransaction')}
                         </Button>
                     </>
                 }
@@ -523,14 +524,14 @@ export function Dashboard() {
                     onOpen={() => navigate('/wallets')}
                 />
                 <Panel
-                    title="This month"
+                    title={t('dashboard.thisMonth')}
                     subtitle={monthLabel}
                     actions={
                         <Button
                             isIconOnly
                             color="surface"
-                            aria-label="Open this month in Transactions"
-                            title="Open this month in Transactions"
+                            aria-label={t('dashboard.openMonthTx')}
+                            title={t('dashboard.openMonthTx')}
                             onPress={() => navigate(`/transactions?${new URLSearchParams(dateFilter).toString()}`)}
                         >
                             <ArrowUpRightIcon className="h-4 w-4" />
@@ -540,7 +541,7 @@ export function Dashboard() {
                     <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <StatTile
                             icon={ArrowDownLeftIcon}
-                            label="Income"
+                            label={t('dashboard.income')}
                             value={fmtMasked(kpis?.monthlyIncome || 0)}
                             display={<CountUp value={kpis?.monthlyIncome || 0} format={fmtMasked} />}
                             delta={kpis?.deltas?.income}
@@ -553,7 +554,7 @@ export function Dashboard() {
                         />
                         <StatTile
                             icon={ArrowUpRightIcon}
-                            label="Spent"
+                            label={t('dashboard.spent')}
                             value={fmtMasked(kpis?.monthlyExpenses || 0)}
                             display={<CountUp value={kpis?.monthlyExpenses || 0} format={fmtMasked} />}
                             delta={kpis?.deltas?.expenses}
@@ -569,31 +570,31 @@ export function Dashboard() {
                     <div className="grid grid-cols-2 gap-4">
                         <MiniStat
                             icon={BanknotesIcon}
-                            label="Savings rate"
+                            label={t('dashboard.savingsRate')}
                             loading={kpiLoading}
                             value={`${(kpis?.savingsRate || 0).toFixed(1)}%`}
                             display={<CountUp value={kpis?.savingsRate || 0} format={formatPercent} />}
                             note={typeof kpis?.deltas?.savingsRate === 'number'
                                 ? <Delta value={kpis.deltas.savingsRate} good={kpis.deltas.savingsRate >= 0} />
-                                : <span className="text-xs text-muted-foreground">vs last month</span>}
+                                : <span className="text-xs text-muted-foreground">{t('dashboard.vsLastMonthShort')}</span>}
                         />
                         <MiniStat
                             icon={ChartPieIcon}
-                            label="Budget used"
+                            label={t('dashboard.budgetUsed')}
                             loading={bhLoading}
                             value={budgetHealth && budgetHealth.length > 0 ? `${overallBudget.percentage.toFixed(0)}%` : '—'}
                             note={budgetHealth && budgetHealth.length > 0
                                 ? <span className={`text-xs font-medium ${overallBudget.isOver ? 'text-destructive' : 'text-muted-foreground'}`}>
-                                    {overallBudget.isOver ? `Over by ${fmtMasked(Math.abs(overallBudget.remaining))}` : `${fmtMasked(overallBudget.remaining)} left`}
+                                    {overallBudget.isOver ? t('dashboard.overBy', { amount: fmtMasked(Math.abs(overallBudget.remaining)) }) : t('dashboard.amountLeft', { amount: fmtMasked(overallBudget.remaining) })}
                                 </span>
-                                : <span className="text-xs text-muted-foreground">No budgets yet</span>}
+                                : <span className="text-xs text-muted-foreground">{t('dashboard.noBudgetsYet')}</span>}
                         />
                     </div>
 
                 <Panel
-                    title="Recent transactions"
-                    subtitle="Latest activity across all wallets"
-                    actions={<Button size="sm" color="surface" onPress={() => navigate('/transactions')}>View all</Button>}
+                    title={t('dashboard.recentTx')}
+                    subtitle={t('dashboard.recentTxSub')}
+                    actions={<Button size="sm" color="surface" onPress={() => navigate('/transactions')}>{t('common.viewAll')}</Button>}
                 >
                     <Tile className="!p-2 sm:!p-3">
                         {recentLoading ? (
@@ -601,14 +602,14 @@ export function Dashboard() {
                                 {Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-xl" />)}
                             </div>
                         ) : recentTx.length === 0 ? (
-                            <p className="py-10 text-center text-sm text-muted-foreground">No transactions yet</p>
+                            <p className="py-10 text-center text-sm text-muted-foreground">{t('dashboard.noTxYet')}</p>
                         ) : (
-                            <div role="table" aria-label="Recent transactions">
+                            <div role="table" aria-label={t('dashboard.recentTx')}>
                                 <div role="row" className="hidden grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)_96px_minmax(0,1fr)] gap-3 border-b border-border px-2 pb-2 text-xs text-muted-foreground sm:grid">
-                                    <span role="columnheader">Name</span>
-                                    <span role="columnheader">Wallet</span>
-                                    <span role="columnheader">Date</span>
-                                    <span role="columnheader" className="text-right">Amount</span>
+                                    <span role="columnheader">{t('common.name')}</span>
+                                    <span role="columnheader">{t('common.wallet')}</span>
+                                    <span role="columnheader">{t('common.date')}</span>
+                                    <span role="columnheader" className="text-right">{t('common.amount')}</span>
                                 </div>
                                 {recentTx.map((tx) => (
                                     <button
@@ -626,15 +627,15 @@ export function Dashboard() {
                                                 <DynamicIcon name={tx.category?.icon} className="h-4 w-4" />
                                             </span>
                                             <span className="min-w-0">
-                                                <span className="block truncate text-sm font-medium">{tx.description || tx.category?.name || 'Transaction'}</span>
+                                                <span className="block truncate text-sm font-medium">{tx.description || tx.category?.name || t('common.transaction')}</span>
                                                 <span className="block truncate text-xs text-muted-foreground sm:hidden">
-                                                    {format(new Date(tx.date), 'MMM d')} · {tx.wallet?.name || '—'}
+                                                    {fmtDate(new Date(tx.date), 'd MMM')} · {tx.wallet?.name || '—'}
                                                 </span>
-                                                <span className="hidden truncate text-xs text-muted-foreground sm:block">{tx.category?.name || 'Uncategorized'}</span>
+                                                <span className="hidden truncate text-xs text-muted-foreground sm:block">{tx.category?.name || t('common.uncategorized')}</span>
                                             </span>
                                         </span>
                                         <span role="cell" className="hidden truncate text-sm text-muted-foreground sm:block">{tx.wallet?.name || '—'}</span>
-                                        <span role="cell" className="hidden text-sm text-muted-foreground sm:block">{format(new Date(tx.date), 'MMM d, yyyy')}</span>
+                                        <span role="cell" className="hidden text-sm text-muted-foreground sm:block">{fmtDate(new Date(tx.date), 'd MMM yyyy')}</span>
                                         <span role="cell" className="text-right">
                                             {hideBalances ? <span className="text-sm">***</span> : <AmountDisplay amount={Number(tx.amount)} type={tx.type} className="text-sm" />}
                                         </span>
@@ -646,9 +647,9 @@ export function Dashboard() {
                 </Panel>
 
                 <Panel
-                    title="Budget health"
+                    title={t('dashboard.budgetHealth')}
                     subtitle={monthLabel}
-                    actions={<Button size="sm" color="surface" onPress={() => setBudgetHealthOpen(true)}>Explore</Button>}
+                    actions={<Button size="sm" color="surface" onPress={() => setBudgetHealthOpen(true)}>{t('dashboard.explore')}</Button>}
                 >
                     <Tile className="space-y-5">
                         {bhLoading ? (
@@ -656,7 +657,7 @@ export function Dashboard() {
                                 {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-10 w-full rounded-xl" />)}
                             </div>
                         ) : !budgetHealth || budgetHealth.length === 0 ? (
-                            <EmptyState icon={ChartPieIcon} title="No budgets this month" description="Create a budget to see how your spending is pacing." />
+                            <EmptyState icon={ChartPieIcon} title={t('dashboard.noBudgetsMonth')} description={t('dashboard.noBudgetsMonthDesc')} />
                         ) : (
                             <>
                                 <div className="flex items-center gap-5">
@@ -666,23 +667,23 @@ export function Dashboard() {
                                         value={overallBudget.percentage}
                                         tone={overallBudget.percentage > 90 ? 'danger' : overallBudget.percentage > 75 ? 'warning' : 'success'}
                                         marker={overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100 ? overallBudget.elapsedPercentage : undefined}
-                                        label="Overall budget used"
+                                        label={t('dashboard.overallUsed')}
                                     >
                                         <div className="text-center leading-tight">
                                             <p className="text-xl font-semibold tabular-nums tracking-tight">{overallBudget.percentage.toFixed(0)}%</p>
-                                            <p className="text-[11px] text-muted-foreground">used</p>
+                                            <p className="text-[11px] text-muted-foreground">{t('dashboard.used')}</p>
                                         </div>
                                     </RingProgress>
                                     <div className="min-w-0 space-y-1">
-                                        <p className="text-xs text-muted-foreground">Overall</p>
+                                        <p className="text-xs text-muted-foreground">{t('dashboard.overall')}</p>
                                         <p className="truncate text-lg font-semibold tabular-nums tracking-tight">
                                             {fmtMasked(overallBudget.totalSpent)}
                                             <span className="text-sm font-normal text-muted-foreground"> / {fmtMasked(overallBudget.totalBudget)}</span>
                                         </p>
                                         <p className={`text-xs ${overallBudget.isAheadOfPace ? 'text-warning' : 'text-muted-foreground'}`}>
                                             {overallBudget.elapsedPercentage > 0 && overallBudget.elapsedPercentage < 100
-                                                ? `${overallBudget.isAheadOfPace ? 'Spending faster than the month' : 'On pace'} · dot marks ${overallBudget.elapsedPercentage.toFixed(0)}% of the month`
-                                                : overallBudget.elapsedPercentage >= 100 ? 'Month closed' : 'Upcoming month'}
+                                                ? `${t(overallBudget.isAheadOfPace ? 'dashboard.aheadOfPace' : 'dashboard.onPace')} · ${t('dashboard.dotMarks', { pct: overallBudget.elapsedPercentage.toFixed(0) })}`
+                                                : t(overallBudget.elapsedPercentage >= 100 ? 'dashboard.monthClosed' : 'dashboard.upcomingMonth')}
                                         </p>
                                     </div>
                                 </div>
@@ -699,12 +700,12 @@ export function Dashboard() {
                                                 stroke={5}
                                                 value={b.percentage}
                                                 tone={b.percentage > 90 ? 'danger' : b.percentage > 75 ? 'warning' : 'success'}
-                                                label={`${b.category?.name} budget used`}
+                                                label={t('dashboard.budgetUsedLabel', { name: b.category?.name })}
                                             >
                                                 <span className="text-[10px] font-semibold tabular-nums">{b.percentage.toFixed(0)}%</span>
                                             </RingProgress>
                                             <span className="min-w-0">
-                                                <span className="block truncate text-sm font-medium">{b.category?.name || 'Unknown'}</span>
+                                                <span className="block truncate text-sm font-medium">{b.category?.name || t('common.unknown')}</span>
                                                 <span className="block truncate text-xs tabular-nums text-muted-foreground">
                                                     <span className="text-foreground">{fmtMasked(b.spent)}</span> / {fmtMasked(b.amount)}
                                                 </span>
@@ -721,21 +722,21 @@ export function Dashboard() {
                 <div className="space-y-4 xl:col-span-6 xl:col-start-1 xl:row-start-1">
                     <TrendChart />
                 <Panel
-                    title="Top expenses"
+                    title={t('dashboard.topExpenses')}
                     subtitle={monthLabel}
                     actions={
                         <Select
-                            aria-label="How many categories"
+                            aria-label={t('dashboard.howMany')}
                             size="sm"
                             className="w-28"
                             triggerClassName="rounded-full border-transparent"
                             selectedKeys={[topCatLimit]}
                             onSelectionChange={(keys) => setTopCatLimit(Array.from(keys)[0])}
                         >
-                            <SelectItem key="5" textValue="Top 5">Top 5</SelectItem>
-                            <SelectItem key="10" textValue="Top 10">Top 10</SelectItem>
-                            <SelectItem key="20" textValue="Top 20">Top 20</SelectItem>
-                            <SelectItem key="9999" textValue="All">All</SelectItem>
+                            {['5', '10', '20'].map((n) => (
+                                <SelectItem key={n} textValue={t('dashboard.topN', { n })}>{t('dashboard.topN', { n })}</SelectItem>
+                            ))}
+                            <SelectItem key="9999" textValue={t('common.all')}>{t('common.all')}</SelectItem>
                         </Select>
                     }
                 >
@@ -745,7 +746,7 @@ export function Dashboard() {
                                 {Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-xl" />)}
                             </div>
                         ) : !topCats || topCats.length === 0 ? (
-                            <p className="py-10 text-center text-sm text-muted-foreground">No expenses recorded</p>
+                            <p className="py-10 text-center text-sm text-muted-foreground">{t('dashboard.noExpenses')}</p>
                         ) : (
                             <ul>
                                 {topCats.slice(0, Number(topCatLimit)).map((cat, i) => {
@@ -757,7 +758,7 @@ export function Dashboard() {
                                                 <p className="text-sm font-semibold tabular-nums">{hideBalances ? '***' : fmt(Math.abs(cat.total))}</p>
                                                 {share > 0 && (
                                                     <div className="mt-1 flex items-center justify-end gap-2">
-                                                        <Progress value={Math.min(share, 100)} color="primary" size="sm" className="w-16" aria-label={`${cat.name} share`} />
+                                                        <Progress value={Math.min(share, 100)} color="primary" size="sm" className="w-16" aria-label={t('dashboard.shareLabel', { name: cat.name })} />
                                                         <span className="w-8 text-xs tabular-nums text-muted-foreground">{share.toFixed(0)}%</span>
                                                     </div>
                                                 )}
@@ -770,10 +771,10 @@ export function Dashboard() {
                     </Tile>
                 </Panel>
                     <Panel
-                        title="Wallets"
-                        subtitle={`${wallets.length} active`}
+                        title={t('nav.wallets')}
+                        subtitle={t('dashboard.activeCount', { n: wallets.length })}
                         actions={
-                            <Button size="sm" color="surface" onPress={() => navigate('/wallets')}>View all</Button>
+                            <Button size="sm" color="surface" onPress={() => navigate('/wallets')}>{t('common.viewAll')}</Button>
                         }
                     >
                         <Tile className="!p-2">
@@ -782,7 +783,7 @@ export function Dashboard() {
                                     {Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-11 w-full rounded-xl" />)}
                                 </div>
                             ) : wallets.length === 0 ? (
-                                <p className="py-8 text-center text-sm text-muted-foreground">No wallets yet</p>
+                                <p className="py-8 text-center text-sm text-muted-foreground">{t('dashboard.noWalletsYet')}</p>
                             ) : (
                                 <ul className="divide-y divide-border">
                                     {wallets.slice(0, 6).map((acc) => (
@@ -793,7 +794,7 @@ export function Dashboard() {
                                                 </span>
                                                 <div className="min-w-0">
                                                     <p className="truncate text-sm font-medium">{acc.name}</p>
-                                                    <p className="text-xs capitalize text-muted-foreground">{acc.type}</p>
+                                                    <p className="text-xs text-muted-foreground">{t(`wallets.types.${acc.type}`)}</p>
                                                 </div>
                                             </div>
                                             <span className={`shrink-0 text-sm font-semibold tabular-nums ${Number(acc.liveBalance) < 0 ? 'text-destructive' : ''}`}>

@@ -124,8 +124,8 @@ export function AppShell() {
                     <button
                         type="button"
                         onClick={() => setSidebarCollapsed(!collapsed)}
-                        aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
-                        title={collapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                        aria-label={t(collapsed ? 'shell.expand' : 'shell.collapse')}
+                        title={t(collapsed ? 'shell.expand' : 'shell.collapse')}
                         aria-expanded={!collapsed}
                         className={`flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-card hover:text-foreground ${collapsed ? 'mt-1' : 'ml-auto'}`}
                     >
@@ -133,7 +133,7 @@ export function AppShell() {
                     </button>
                 </div>
 
-                <nav ref={navRef} className={`relative flex-1 space-y-1 overflow-y-auto ${collapsed ? 'mt-5' : 'mt-8'}`} aria-label="Main">
+                <nav ref={navRef} className={`relative flex-1 space-y-1 overflow-y-auto ${collapsed ? 'mt-5' : 'mt-8'}`} aria-label={t('shell.main')}>
                     {/* the active page's card springs between links on navigation */}
                     <span ref={navPillRef} aria-hidden="true" className="pointer-events-none absolute left-0 top-0 rounded-full bg-card opacity-0 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" />
                     {navItems.map((item) => (
@@ -142,9 +142,9 @@ export function AppShell() {
                 </nav>
 
                 <div className="mt-4 space-y-3">
-                    <div className={`flex items-center gap-2.5 rounded-full bg-card p-1.5 ${collapsed ? 'justify-center' : 'pr-3'}`} title={collapsed ? (user?.email || 'User') : undefined}>
+                    <div className={`flex items-center gap-2.5 rounded-full bg-card p-1.5 ${collapsed ? 'justify-center' : 'pr-3'}`} title={collapsed ? (user?.email || t('shell.user')) : undefined}>
                         <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">{initial}</span>
-                        {!collapsed && <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || 'User'}</p>}
+                        {!collapsed && <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || t('shell.user')}</p>}
                     </div>
                     <div className={`flex gap-2 ${collapsed ? 'flex-col items-center' : ''}`}>
                         <RoundButton label={themeLabel} onClick={toggleTheme}>
@@ -173,7 +173,7 @@ export function AppShell() {
             {/* Mobile "more" menu */}
             {isMobileMenuOpen && (
                 <div id="mobile-nav" className="md:hidden fixed inset-0 z-40 flex flex-col bg-background pt-14 pb-[calc(5rem+env(safe-area-inset-bottom))]">
-                    <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label="All pages">
+                    <nav className="flex-1 space-y-1 overflow-y-auto p-4" aria-label={t('shell.allPages')}>
                         {navItems.map((item) => (
                             <NavItem key={item.path} item={item} label={t(`nav.${item.name}`)} onClick={() => setIsMobileMenuOpen(false)} />
                         ))}
@@ -181,7 +181,7 @@ export function AppShell() {
                     <div className="flex items-center gap-3 px-4 pb-4">
                         <div className="flex min-w-0 flex-1 items-center gap-2.5 rounded-full bg-card p-1.5 pr-3">
                             <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary-3 text-sm font-semibold text-primary">{initial}</span>
-                            <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || 'User'}</p>
+                            <p className="min-w-0 truncate text-xs text-muted-foreground">{user?.email || t('shell.user')}</p>
                         </div>
                         <button
                             type="button"
@@ -198,7 +198,7 @@ export function AppShell() {
             {/* Mobile tab bar */}
             <nav
                 className="md:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
-                aria-label="Quick navigation"
+                aria-label={t('shell.quickNav')}
             >
                 <div className="grid h-16 grid-cols-5 items-center">
                     {mobileTabs.slice(0, 2).map((name) => {
@@ -209,7 +209,7 @@ export function AppShell() {
                         <button
                             type="button"
                             onClick={openNewTransaction}
-                            aria-label={t('transactions.addTransaction') || 'Add transaction'}
+                            aria-label={t('transactions.addTransaction')}
                             className="flex h-12 w-12 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg shadow-primary/30 active:scale-95"
                         >
                             <PlusIcon className="h-6 w-6" />
@@ -219,13 +219,13 @@ export function AppShell() {
                     <button
                         type="button"
                         onClick={() => setIsMobileMenuOpen((open) => !open)}
-                        aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+                        aria-label={t(isMobileMenuOpen ? 'shell.closeMenu' : 'shell.openMenu')}
                         aria-expanded={isMobileMenuOpen}
                         aria-controls="mobile-nav"
                         className={`flex flex-col items-center gap-1 text-[11px] ${isMobileMenuOpen ? 'text-foreground' : 'text-muted-foreground'}`}
                     >
                         {isMobileMenuOpen ? <XMarkIcon className="h-6 w-6" /> : <Bars3Icon className="h-6 w-6" />}
-                        Menu
+                        {t('shell.menu')}
                     </button>
                 </div>
             </nav>

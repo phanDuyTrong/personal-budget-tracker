@@ -25,7 +25,7 @@ import { useWallets } from '@/features/wallets/hooks';
 import { useTransactionMutations } from '@/features/transactions/hooks';
 import { Modal, AmountInput, Field, EmptyState, ConfirmModal, CountUp, PageHeader, Panel, Tile, DatePicker as CustomDatePicker } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useFormatAmount, useT } from '@/hooks/useTranslation';
 import { parseMoneyInput } from '@/lib/money';
 import { toISODate } from '@/lib/date';
 
@@ -53,6 +53,7 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
     const { create, update } = useGoalMutations();
     const { data: wallets = [] } = useWallets();
     const toast = useToast();
+    const t = useT();
     const isEdit = !!goal?.id;
 
     const handleSubmit = async (e) => {
@@ -60,10 +61,10 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
         try {
             if (isEdit) await update.mutateAsync({ id: goal.id, ...form });
             else await create.mutateAsync(form);
-            toast(`Goal ${isEdit ? 'updated' : 'created'}!`, 'success');
+            toast(t(isEdit ? 'goals.updated' : 'goals.created'), 'success');
             onClose();
         } catch (err) {
-            toast(err instanceof Error ? err.message : 'Error saving goal', 'error');
+            toast(err instanceof Error ? err.message : t('goals.saveError'), 'error');
         }
     };
 
@@ -74,11 +75,11 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
     }, [buildFormState]);
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Goal' : 'New Goal'}>
+        <Modal open={open} onClose={onClose} title={isEdit ? t('goals.editTitle') : t('goals.addTitle')}>
             <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroInput 
-                    label="Goal Name"
-                    placeholder="e.g. Emergency Fund" 
+                    label={t('goals.goalName')}
+                    placeholder={t('goals.goalNamePlaceholder')} 
                     value={form.name} 
                     onChange={e => handleFormChange('name', e.target.value)} 
                     required 
@@ -86,24 +87,24 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
                 />
                 
                 <div className="grid grid-cols-2 gap-4">
-                    <Field label="Target Amount">
+                    <Field label={t('goals.targetAmount')}>
                         <AmountInput placeholder="10000" value={form.targetAmount} onChange={e => handleFormChange('targetAmount', e.target.value)} required />
                     </Field>
-                    <Field label="Current Amount">
+                    <Field label={t('goals.currentAmount')}>
                         <AmountInput placeholder="0.00" value={form.currentAmount} onChange={e => handleFormChange('currentAmount', e.target.value)} />
                     </Field>
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">
-                    <Field label="Deadline">
+                    <Field label={t('goals.deadline')}>
                         <CustomDatePicker
                             value={form.deadline}
                             onChange={(val) => handleFormChange('deadline', val || '')}
                         />
                     </Field>
                     <HeroSelect 
-                        label="Linked Wallet"
-                        placeholder="None"
+                        label={t('goals.linkedWalletLabel')}
+                        placeholder={t('common.none')}
                         selectedKeys={form.walletId ? [form.walletId] : []}
                         onSelectionChange={keys => handleFormChange('walletId', Array.from(keys)[0])}
                         variant="flat"
@@ -113,8 +114,8 @@ function GoalModal({ open, onClose, goal, initialValues = null }) {
                 </div>
 
                 <div className="flex gap-2 justify-end pt-4 border-t border-border">
-                    <Button variant="light" onClick={onClose} isDisabled={create.isPending || update.isPending}>Cancel</Button>
-                    <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Goal'}</Button>
+                    <Button variant="light" onClick={onClose} isDisabled={create.isPending || update.isPending}>{t('common.cancel')}</Button>
+                    <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? t('common.saveChanges') : t('goals.createGoal')}</Button>
                 </div>
             </form>
         </Modal>
@@ -129,6 +130,7 @@ function UpdateAmountModal({ open, onClose, goal }) {
     const { updateAmount } = useGoalMutations();
     const { create: createTransaction } = useTransactionMutations();
     const toast = useToast();
+    const t = useT();
     const fmt = useFormatAmount();
     const currentAmount = Number(goal?.currentAmount || 0);
     const enteredAmount = amount === '' ? 0 : parseMoneyInput(amount);
@@ -145,7 +147,7 @@ function UpdateAmountModal({ open, onClose, goal }) {
                     categoryId: '',
                     contactId: '',
                     tripId: '',
-                    description: `Contribution to ${goal.name}`,
+                    description: t('goals.contributionTo', { name: goal.name }),
                     date: transactionDate,
                     isRecurring: false,
                     isDebt: false,
@@ -154,44 +156,44 @@ function UpdateAmountModal({ open, onClose, goal }) {
             }
             toast(
                 mode === 'add'
-                    ? (logTransaction && goal?.walletId ? 'Contribution added and transaction logged!' : 'Contribution added!')
-                    : 'Progress updated!',
+                    ? t(logTransaction && goal?.walletId ? 'goals.contributionLogged' : 'goals.contributionAdded')
+                    : t('goals.progressUpdated'),
                 'success',
             );
             onClose();
         }
-        catch (err) { toast(err instanceof Error ? err.message : 'Error updating amount', 'error'); }
+        catch (err) { toast(err instanceof Error ? err.message : t('goals.amountError'), 'error'); }
     };
     return (
-        <Modal open={open} onClose={onClose} title="Update Goal Progress" size="sm">
+        <Modal open={open} onClose={onClose} title={t('goals.updateTitle')} size="sm">
             <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroSelect
-                    label="Mode"
+                    label={t('goals.mode')}
                     selectedKeys={[mode]}
                     onSelectionChange={keys => setMode(Array.from(keys)[0])}
                     variant="flat"
                 >
-                    <SelectItem key="add" textValue="Add contribution">Add contribution</SelectItem>
-                    <SelectItem key="set" textValue="Set exact total">Set exact total</SelectItem>
+                    <SelectItem key="add" textValue={t('goals.modeAdd')}>{t('goals.modeAdd')}</SelectItem>
+                    <SelectItem key="set" textValue={t('goals.modeSet')}>{t('goals.modeSet')}</SelectItem>
                 </HeroSelect>
-                <Field label="Current Amount">
+                <Field label={t('goals.currentAmount')}>
                     <AmountInput
                         value={amount}
                         onChange={e => setAmount(e.target.value)}
-                        placeholder={mode === 'add' ? 'How much did you add?' : 'Set current total'}
+                        placeholder={t(mode === 'add' ? 'goals.addPlaceholder' : 'goals.setPlaceholder')}
                         required
                     />
                 </Field>
                 <div className="rounded-2xl border border-primary/15 bg-primary/5 p-4">
                     <p className="text-xs font-semibold text-muted-foreground">
-                        Preview
+                        {t('goals.preview')}
                     </p>
                     <p className="mt-2 text-lg font-semibold text-foreground">
                         {fmt(currentAmount)} → {fmt(previewAmount)}
                     </p>
                     {goal?.walletId && (
                         <p className="mt-1 text-xs text-muted-foreground">
-                            This goal is linked to a wallet, so you can log the matching transaction from the Transactions or Budget flow.
+                            {t('goals.linkedHint')}
                         </p>
                     )}
                 </div>
@@ -206,11 +208,11 @@ function UpdateAmountModal({ open, onClose, goal }) {
                                 className="h-4 w-4 accent-[var(--primary)]"
                             />
                             <label htmlFor="log-goal-transaction" className="text-sm font-medium text-muted-foreground">
-                                Also log a matching transaction to the linked wallet
+                                {t('goals.alsoLog')}
                             </label>
                         </div>
                         {logTransaction && (
-                            <Field label="Transaction Date">
+                            <Field label={t('goals.txDate')}>
                                 <CustomDatePicker
                                     value={transactionDate}
                                     onChange={(value) => setTransactionDate(value || toISODate(new Date()))}
@@ -220,9 +222,9 @@ function UpdateAmountModal({ open, onClose, goal }) {
                     </div>
                 )}
                 <div className="flex gap-2 justify-end pt-4">
-                    <Button variant="light" onClick={onClose} isDisabled={updateAmount.isPending || createTransaction.isPending}>Cancel</Button>
+                    <Button variant="light" onClick={onClose} isDisabled={updateAmount.isPending || createTransaction.isPending}>{t('common.cancel')}</Button>
                     <Button color="primary" type="submit" className="font-bold" isLoading={updateAmount.isPending || createTransaction.isPending}>
-                        {mode === 'add' ? 'Add Contribution' : 'Save Total'}
+                        {t(mode === 'add' ? 'goals.addContribution' : 'goals.saveTotal')}
                     </Button>
                 </div>
             </form>
@@ -238,6 +240,7 @@ export function Goals() {
     const [confirmDel, setConfirmDel] = useState(null);
     const [showArchived, setShowArchived] = useState(false);
     const toast = useToast();
+    const t = useT();
     const fmt = useFormatAmount();
     const queryClient = useQueryClient();
     const routePrefillGoal = location.state?.prefillGoal || null;
@@ -262,16 +265,16 @@ export function Goals() {
     const goalsErrorMessage =
         (visibleGoalsError instanceof Error && visibleGoalsError.message) ||
         (archivedGoalsError instanceof Error && archivedGoalsError.message) ||
-        'Could not load goals.';
+        t('goals.loadErrorDesc');
 
-    const handleDelete = async () => { try { await remove.mutateAsync(confirmDel); toast('Deleted', 'success'); } catch (err) { toast(err instanceof Error ? err.message : 'Error deleting goal', 'error'); } setConfirmDel(null); };
+    const handleDelete = async () => { try { await remove.mutateAsync(confirmDel); toast(t('goals.deleted'), 'success'); } catch (err) { toast(err instanceof Error ? err.message : t('goals.deleteError'), 'error'); } setConfirmDel(null); };
     const handleArchive = async (g) => {
         const nextStatus = g.status === 'archived' ? 'active' : 'archived';
         try {
             await update.mutateAsync({ id: g.id, status: nextStatus });
-            toast(nextStatus === 'archived' ? 'Goal archived' : 'Goal restored', 'success');
+            toast(t(nextStatus === 'archived' ? 'goals.archived' : 'goals.restored'), 'success');
         } catch (err) {
-            toast(err instanceof Error ? err.message : 'Error updating goal', 'error');
+            toast(err instanceof Error ? err.message : t('goals.updateError'), 'error');
         }
     };
 
@@ -296,7 +299,7 @@ export function Goals() {
                 categoryId: '',
                 contactId: '',
                 tripId: '',
-                description: `Contribution to ${g.name}`,
+                description: t('goals.contributionTo', { name: g.name }),
                 date: toISODate(new Date()),
                 isRecurring: false,
                 isDebt: false,
@@ -308,11 +311,11 @@ export function Goals() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Goals"
-                subtitle="Savings milestones and how close you are"
+                title={t('goals.title')}
+                subtitle={t('goals.subtitle')}
                 actions={
                     <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
-                        New goal
+                        {t('goals.newGoal')}
                     </Button>
                 }
             />
@@ -321,23 +324,23 @@ export function Goals() {
                 <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Tile inverse className="col-span-2 flex flex-col gap-4">
                         <div className="flex items-center justify-between gap-3">
-                            <span className="text-sm font-medium">Saved toward goals</span>
-                            <span className="text-xs text-inverse-foreground/60">{totalPct}% of all targets</span>
+                            <span className="text-sm font-medium">{t('goals.savedToward')}</span>
+                            <span className="text-xs text-inverse-foreground/60">{t('goals.pctOfAll', { pct: totalPct })}</span>
                         </div>
                         <p className="truncate text-3xl font-semibold tabular-nums tracking-tight">
                             <CountUp value={totalSaved} format={fmt} />
                             <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(totalTarget)}</span>
                         </p>
-                        <Progress value={Math.min(totalPct, 100)} color="white" size="md" className="bg-white/15" aria-label="All goals progress" />
+                        <Progress value={Math.min(totalPct, 100)} color="white" size="md" className="bg-white/15" aria-label={t('goals.allProgress')} />
                     </Tile>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
-                        <p className="text-sm font-medium">Active goals</p>
-                        <p className="mt-6 text-xs text-muted-foreground">In progress</p>
+                        <p className="text-sm font-medium">{t('goals.activeGoals')}</p>
+                        <p className="mt-6 text-xs text-muted-foreground">{t('goals.inProgress')}</p>
                         <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight">{visibleGoals.length - completedCount}</p>
                     </div>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
-                        <p className="text-sm font-medium">Reached</p>
-                        <p className="mt-6 text-xs text-muted-foreground">Target hit</p>
+                        <p className="text-sm font-medium">{t('goals.reached')}</p>
+                        <p className="mt-6 text-xs text-muted-foreground">{t('goals.targetHit')}</p>
                         <p className="mt-0.5 text-2xl font-semibold tabular-nums tracking-tight text-success">{completedCount}</p>
                     </div>
                 </div>
@@ -351,24 +354,24 @@ export function Goals() {
                 <Tile>
                     <EmptyState
                         icon={ExclamationTriangleIcon}
-                        title="Could not load goals"
+                        title={t('goals.loadError')}
                         description={goalsErrorMessage}
                         action={
                             <Button color="primary" onClick={() => {
                                 queryClient.invalidateQueries({ queryKey: ['goals'] });
                                 queryClient.invalidateQueries({ queryKey: ['wallets'] });
                             }}>
-                                Reload
+                                {t('goals.reload')}
                             </Button>
                         }
                     />
                 </Tile>
             ) : visibleGoals.length === 0 ? (
                 <Tile>
-                    <EmptyState icon={CheckBadgeIcon} title="No active goals" description="Set a savings goal and link it to a wallet to track progress automatically." action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Create goal</Button>} />
+                    <EmptyState icon={CheckBadgeIcon} title={t('goals.noGoals')} description={t('goals.emptyDesc')} action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>{t('goals.createGoal')}</Button>} />
                 </Tile>
             ) : (
-                <Panel title="Your goals" subtitle="Progress follows the linked wallet's balance and contributions">
+                <Panel title={t('goals.yours')} subtitle={t('goals.yoursSub')}>
                     <div className="stagger grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
                         {visibleGoals.map(g => {
                             const isCompleted = g.percentage >= 100;
@@ -386,15 +389,15 @@ export function Goals() {
                                                 {walletName ? (
                                                     <p className="flex items-center gap-1 truncate text-xs text-muted-foreground"><ArchiveIcon className="h-3 w-3" />{walletName}</p>
                                                 ) : (
-                                                    <p className="text-xs text-warning">No wallet linked</p>
+                                                    <p className="text-xs text-warning">{t('goals.noWallet')}</p>
                                                 )}
                                             </div>
                                         </div>
                                         <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${g.name}`} title="Edit" onClick={() => setModal(g)}>
+                                            <Button isIconOnly size="sm" variant="light" aria-label={t('wallets.editNamed', { name: g.name })} title={t('common.edit')} onClick={() => setModal(g)}>
                                                 <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                             </Button>
-                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${g.name}`} title="Delete" onClick={() => setConfirmDel(g.id)}>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('wallets.deleteNamed', { name: g.name })} title={t('common.delete')} onClick={() => setConfirmDel(g.id)}>
                                                 <TrashIcon className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -406,33 +409,33 @@ export function Goals() {
                                             <span className={`text-sm font-medium tabular-nums ${isCompleted ? 'text-success' : 'text-primary'}`}>{g.percentage}%</span>
                                         </div>
                                         <p className="mt-0.5 text-xs text-muted-foreground">
-                                            of {fmt(g.targetAmount)}
+                                            {t('budgets.ofAmount', { amount: fmt(g.targetAmount) })}
                                             {g.daysLeft !== null && (
-                                                <span className={g.daysLeft < 30 ? 'text-destructive' : ''}> · {g.daysLeft} days left</span>
+                                                <span className={g.daysLeft < 30 ? 'text-destructive' : ''}> · {t('goals.daysLeftN', { n: g.daysLeft })}</span>
                                             )}
                                         </p>
-                                        <Progress value={Math.min(g.percentage, 100)} color={isCompleted ? 'success' : 'primary'} size="sm" className="mt-3" aria-label={`${g.name} progress`} />
+                                        <Progress value={Math.min(g.percentage, 100)} color={isCompleted ? 'success' : 'primary'} size="sm" className="mt-3" aria-label={t('goals.progressNamed', { name: g.name })} />
                                         {g.requiredMonthlySaving && !isCompleted && (
                                             <p className="mt-3 rounded-xl bg-primary-3/60 px-3 py-2 text-xs text-foreground">
-                                                Save <span className="font-medium tabular-nums">{fmt(g.requiredMonthlySaving)}</span> a month to stay on track
+                                                {t('goals.saveMonthlyPre')}<span className="font-medium tabular-nums">{fmt(g.requiredMonthlySaving)}</span>{t('goals.saveMonthlyPost')}
                                             </p>
                                         )}
                                         {g.status === 'completed' && (
-                                            <Chip size="sm" color="success" className="mt-3">Completed</Chip>
+                                            <Chip size="sm" color="success" className="mt-3">{t('goals.completed')}</Chip>
                                         )}
                                     </div>
 
                                     <div className="mt-auto flex flex-wrap gap-2 border-t border-border pt-4">
                                         <Button size="sm" color="primary" variant="flat" className="flex-1" startContent={<ArrowPathIcon className="h-4 w-4" />} onClick={() => setUpdateModal(g)}>
-                                            Add contribution
+                                            {t('goals.modeAdd')}
                                         </Button>
                                         {g.walletId ? (
-                                            <Button size="sm" variant="light" onClick={() => logContribution(g)}>Log transaction</Button>
+                                            <Button size="sm" variant="light" onClick={() => logContribution(g)}>{t('goals.logTx')}</Button>
                                         ) : (
-                                            <Button size="sm" variant="light" onClick={() => setModal({ mode: 'edit', goal: g })}>Link wallet</Button>
+                                            <Button size="sm" variant="light" onClick={() => setModal({ mode: 'edit', goal: g })}>{t('goals.linkWallet')}</Button>
                                         )}
                                         <Button size="sm" variant="light" className="text-muted-foreground" onClick={() => handleArchive(g)} isLoading={update.isPending}>
-                                            Archive
+                                            {t('goals.archive')}
                                         </Button>
                                     </div>
                                 </Tile>
@@ -444,10 +447,10 @@ export function Goals() {
 
             {archivedGoals.length > 0 && (
                 <Panel
-                    title={`Archived (${archivedGoals.length})`}
+                    title={t('goals.archivedCount', { n: archivedGoals.length })}
                     actions={
                         <Button size="sm" color="surface" aria-expanded={showArchived} onPress={() => setShowArchived(s => !s)} endContent={showArchived ? <ChevronUpIcon className="h-4 w-4" /> : <ChevronDownIcon className="h-4 w-4" />}>
-                            {showArchived ? 'Hide' : 'Show'}
+                            {t(showArchived ? 'goals.hide' : 'goals.show')}
                         </Button>
                     }
                 >
@@ -460,7 +463,7 @@ export function Goals() {
                                         <p className="text-xs tabular-nums text-muted-foreground">{fmt(g.currentAmount)} / {fmt(g.targetAmount)}</p>
                                     </div>
                                     <Button size="sm" variant="light" color="primary" onClick={() => handleArchive(g)} isLoading={update.isPending}>
-                                        Restore
+                                        {t('goals.restore')}
                                     </Button>
                                 </Tile>
                             ))}
@@ -475,7 +478,7 @@ export function Goals() {
             {modal?.mode === 'edit' && <GoalModal open onClose={handleGoalModalClose} goal={modal.goal} />}
             {modal && modal !== 'new' && !modal?.mode && <GoalModal open onClose={handleGoalModalClose} goal={modal} />}
             {updateModal && <UpdateAmountModal key={updateModal.id} open onClose={() => setUpdateModal(null)} goal={updateModal} />}
-            <ConfirmModal open={!!confirmDel} title="Delete Goal" description="This goal will be permanently deleted." onConfirm={handleDelete} onCancel={() => setConfirmDel(null)} />
+            <ConfirmModal open={!!confirmDel} title={t('goals.deleteTitle')} description={t('goals.deleteDesc')} onConfirm={handleDelete} onCancel={() => setConfirmDel(null)} />
         </div>
     );
 }

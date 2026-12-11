@@ -9,6 +9,7 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 import * as PopoverPrimitive from '@radix-ui/react-popover';
 import { CheckIcon, ChevronDownIcon, ChevronLeftIcon, ChevronRightIcon, MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import { cn } from '@/lib/utils';
+import { useT } from '@/hooks/useTranslation';
 
 // ── helpers ───────────────────────────────────────────────────────
 const Spinner = ({ className = '' }) => (
@@ -121,6 +122,7 @@ export const Input = React.forwardRef(function Input(
         isRequired, required, isDisabled, disabled, size = 'md', className, classNames, variant: _variant, id, ...rest },
     ref,
 ) {
+    const t = useT();
     const inputId = useFieldId(id);
     const height = size === 'sm' ? 'h-9' : size === 'lg' ? 'h-12' : 'h-11';
     return (
@@ -139,7 +141,7 @@ export const Input = React.forwardRef(function Input(
                     {...rest}
                 />
                 {isClearable && value ? (
-                    <button type="button" aria-label="Clear" onClick={() => { onValueChange?.(''); onChange?.({ target: { value: '' } }); onClear?.(); }} className="text-muted-foreground hover:text-foreground">
+                    <button type="button" aria-label={t('ui.clear')} onClick={() => { onValueChange?.(''); onChange?.({ target: { value: '' } }); onClear?.(); }} className="text-muted-foreground hover:text-foreground">
                         <XMarkIcon className="h-4 w-4" />
                     </button>
                 ) : null}
@@ -192,6 +194,7 @@ export function useIsMobile() {
 
 // Bottom sheet list picker shared by Select and Autocomplete on phones.
 function PickerSheet({ open, onOpenChange, title, items, selectedKey, disabledKeys, onChoose, searchable, filter }) {
+    const t = useT();
     const [query, setQuery] = React.useState('');
     const shown = query ? items.filter((item) => filter(item.textValue, query)) : items;
     const close = (next) => { if (!next) setQuery(''); onOpenChange(next); };
@@ -214,8 +217,8 @@ function PickerSheet({ open, onOpenChange, title, items, selectedKey, disabledKe
                                     type="search"
                                     value={query}
                                     onChange={(event) => setQuery(event.target.value)}
-                                    placeholder="Search…"
-                                    aria-label="Search options"
+                                    placeholder={t('common.search')}
+                                    aria-label={t('ui.searchOptions')}
                                     className="h-full w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
                                 />
                             </div>
@@ -223,7 +226,7 @@ function PickerSheet({ open, onOpenChange, title, items, selectedKey, disabledKe
                     )}
                     <ul role="listbox" aria-label={title} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2">
                         {shown.length === 0 ? (
-                            <li className="px-3 py-4 text-sm text-muted-foreground">No results</li>
+                            <li className="px-3 py-4 text-sm text-muted-foreground">{t('ui.noResults')}</li>
                         ) : shown.map((item) => {
                             const isSelected = item.key === selectedKey;
                             return (
@@ -252,6 +255,7 @@ function PickerSheet({ open, onOpenChange, title, items, selectedKey, disabledKe
 
 // Field-looking button that opens the PickerSheet.
 function SheetTrigger({ id, height, label, placeholder, isDisabled, ariaLabel, onOpen, onClear, className }) {
+    const t = useT();
     return (
         <div className={cn(FIELD_BOX, height, isDisabled && 'opacity-50', className)}>
             <button
@@ -266,7 +270,7 @@ function SheetTrigger({ id, height, label, placeholder, isDisabled, ariaLabel, o
                 <span className={cn('truncate', !label && 'text-muted-foreground')}>{label || placeholder}</span>
             </button>
             {onClear && label && !isDisabled ? (
-                <button type="button" aria-label="Clear selection" onClick={onClear} className="-mr-1 p-1 text-muted-foreground">
+                <button type="button" aria-label={t('ui.clearSelection')} onClick={onClear} className="-mr-1 p-1 text-muted-foreground">
                     <XMarkIcon className="h-4 w-4" />
                 </button>
             ) : null}
@@ -373,6 +377,7 @@ export function Autocomplete({
     label, placeholder, selectedKey, onSelectionChange, defaultFilter = defaultContains, children, className,
     size = 'md', isRequired, isDisabled, 'aria-label': ariaLabel, variant: _variant,
 }) {
+    const t = useT();
     const items = collectItems(children);
     const selected = items.find((item) => item.key === (selectedKey == null ? null : String(selectedKey))) || null;
     const [query, setQuery] = React.useState(null); // null = not typing, show selected label
@@ -455,7 +460,7 @@ export function Autocomplete({
                             className="h-full w-full min-w-0 bg-transparent outline-none placeholder:text-muted-foreground"
                         />
                         {selected && !isDisabled ? (
-                            <button type="button" aria-label="Clear selection" tabIndex={-1} onClick={() => choose(null)} className="text-muted-foreground hover:text-foreground">
+                            <button type="button" aria-label={t('ui.clearSelection')} tabIndex={-1} onClick={() => choose(null)} className="text-muted-foreground hover:text-foreground">
                                 <XMarkIcon className="h-4 w-4" />
                             </button>
                         ) : null}
@@ -478,7 +483,7 @@ export function Autocomplete({
                             onTouchMove={(event) => event.stopPropagation()}
                         >
                             {filtered.length === 0 ? (
-                                <li className="px-2 py-2 text-sm text-muted-foreground">No results</li>
+                                <li className="px-2 py-2 text-sm text-muted-foreground">{t('ui.noResults')}</li>
                             ) : filtered.map((item, index) => (
                                 <li
                                     key={item.key}
@@ -620,6 +625,7 @@ export function Card({ className, children, ...rest }) {
 const MODAL_SIZE = { xs: 'sm:max-w-xs', sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-2xl', xl: 'sm:max-w-3xl', '2xl': 'sm:max-w-4xl', '3xl': 'sm:max-w-5xl', '4xl': 'sm:max-w-6xl', '5xl': 'sm:max-w-6xl', full: 'sm:max-w-[calc(100vw-2rem)]' };
 
 export function Modal({ isOpen, onOpenChange, onClose, size = 'md', isDismissable = true, children }) {
+    const t = useT();
     const close = () => { onOpenChange?.(false); onClose?.(); };
     return (
         <DialogPrimitive.Root open={!!isOpen} onOpenChange={(open) => { if (!open) close(); }}>
@@ -641,7 +647,7 @@ export function Modal({ isOpen, onOpenChange, onClose, size = 'md', isDismissabl
                     <div className="mx-auto mt-2.5 h-1.5 w-10 shrink-0 rounded-full bg-muted-foreground/25 sm:hidden" aria-hidden="true" />
                     {typeof children === 'function' ? children(close) : children}
                     {isDismissable && (
-                        <DialogPrimitive.Close className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground sm:right-5 sm:top-5" aria-label="Close">
+                        <DialogPrimitive.Close className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-muted text-muted-foreground hover:text-foreground sm:right-5 sm:top-5" aria-label={t('common.close')}>
                             <XMarkIcon className="h-5 w-5" />
                         </DialogPrimitive.Close>
                     )}
@@ -696,14 +702,15 @@ export function TableCell({ className, children, colSpan }) {
 
 // ── Pagination ────────────────────────────────────────────────────
 export function Pagination({ total, page, onChange }) {
+    const t = useT();
     if (!total || total < 2) return null;
     return (
-        <nav aria-label="Pagination" className="flex items-center gap-2">
-            <Button isIconOnly size="sm" variant="bordered" aria-label="Previous page" isDisabled={page <= 1} onPress={() => onChange?.(page - 1)}>
+        <nav aria-label={t('ui.pagination')} className="flex items-center gap-2">
+            <Button isIconOnly size="sm" variant="bordered" aria-label={t('ui.prevPage')} isDisabled={page <= 1} onPress={() => onChange?.(page - 1)}>
                 <ChevronLeftIcon className="h-4 w-4" />
             </Button>
             <span className="min-w-20 text-center text-sm tabular-nums text-muted-foreground">{page} / {total}</span>
-            <Button isIconOnly size="sm" variant="bordered" aria-label="Next page" isDisabled={page >= total} onPress={() => onChange?.(page + 1)}>
+            <Button isIconOnly size="sm" variant="bordered" aria-label={t('ui.nextPage')} isDisabled={page >= total} onPress={() => onChange?.(page + 1)}>
                 <ChevronRightIcon className="h-4 w-4" />
             </Button>
         </nav>

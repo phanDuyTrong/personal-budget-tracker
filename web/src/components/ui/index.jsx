@@ -114,7 +114,8 @@ export function AmountDisplay({ amount, type, className = '' }) {
 
 // ── CategoryBadge ─────────────────────────────────────────────────
 export function CategoryBadge({ category, parent }) {
-    if (!category) return <span className="text-xs font-medium text-muted-foreground">Uncategorized</span>;
+    const t = useT();
+    if (!category) return <span className="text-xs font-medium text-muted-foreground">{t('common.uncategorized')}</span>;
     return (
         <div className="flex items-center gap-2">
             <div 
@@ -409,10 +410,11 @@ export function useViewMode(page, fallback = 'grid') {
 }
 
 export function ViewToggle({ value, onChange, className = 'bg-card' }) {
+    const t = useT();
     return (
-        <Tabs selectedKey={value} onSelectionChange={onChange} aria-label="View" className={className}>
-            <Tab key="grid" aria-label="Grid view" title={<Squares2X2Icon className="h-4 w-4" />} />
-            <Tab key="list" aria-label="List view" title={<ListBulletIcon className="h-4 w-4" />} />
+        <Tabs selectedKey={value} onSelectionChange={onChange} aria-label={t('ui.view')} className={className}>
+            <Tab key="grid" aria-label={t('ui.gridView')} title={<Squares2X2Icon className="h-4 w-4" />} />
+            <Tab key="list" aria-label={t('ui.listView')} title={<ListBulletIcon className="h-4 w-4" />} />
         </Tabs>
     );
 }
