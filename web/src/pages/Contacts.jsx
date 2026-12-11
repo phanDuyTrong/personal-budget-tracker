@@ -3,6 +3,7 @@ import { PlusIcon, PencilIcon, TrashIcon, UsersIcon, EnvelopeIcon, PhoneIcon, Ma
 import { useContacts, useContactMutations } from '@/features/contacts/hooks';
 import { Modal, Button, Input, Field, Skeleton, EmptyState, ConfirmModal, PageHeader, Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
+import { useT } from '@/hooks/useTranslation';
 
 function ContactModal({ open, onClose, contact }) {
     const isEdit = !!contact;
@@ -14,15 +15,16 @@ function ContactModal({ open, onClose, contact }) {
     const [form, setForm] = useState(buildFormState);
     const { create, update } = useContactMutations();
     const toast = useToast();
+    const t = useT();
 
     const handleSubmit = async (e) => {
         e.preventDefault();
         try {
             if (isEdit) await update.mutateAsync({ id: contact.id, ...form });
             else await create.mutateAsync(form);
-            toast(`Contact ${isEdit ? 'updated' : 'added'}!`, 'success');
+            toast(t(isEdit ? 'contacts.updated' : 'contacts.added'), 'success');
             onClose();
-        } catch (err) { toast(err.message || 'Error saving contact', 'error'); }
+        } catch (err) { toast(err.message || t('contacts.saveError'), 'error'); }
     };
 
     useEffect(() => {
@@ -30,22 +32,22 @@ function ContactModal({ open, onClose, contact }) {
     }, [buildFormState]);
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Contact' : 'New Contact'}>
+        <Modal open={open} onClose={onClose} title={isEdit ? t('contacts.editTitle') : t('contacts.addTitle')}>
             <form onSubmit={handleSubmit} className="pb-4 space-y-4">
-                <Field label="Full Name">
-                    <Input placeholder="e.g. John Doe, Salary Company" value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required />
+                <Field label={t('contacts.fullName')}>
+                    <Input placeholder={t('contacts.namePlaceholder')} value={form.name} onChange={e => setForm(f => ({ ...f, name: e.target.value }))} required />
                 </Field>
                 <div className="grid grid-cols-2 gap-4">
-                    <Field label="Email (optional)">
+                    <Field label={t('contacts.emailOptional')}>
                         <Input type="email" placeholder="john@example.com" value={form.email} onChange={e => setForm(f => ({ ...f, email: e.target.value }))} />
                     </Field>
-                    <Field label="Phone (optional)">
+                    <Field label={t('contacts.phoneOptional')}>
                         <Input type="tel" placeholder="+1 234 567 8900" value={form.phone} onChange={e => setForm(f => ({ ...f, phone: e.target.value }))} />
                     </Field>
                 </div>
                 <div className="flex justify-end gap-2 border-t border-border pt-4">
-                    <Button type="button" variant="outline" onClick={onClose}>Cancel</Button>
-                    <Button type="submit" loading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Add Contact'}</Button>
+                    <Button type="button" variant="outline" onClick={onClose}>{t('common.cancel')}</Button>
+                    <Button type="submit" loading={create.isPending || update.isPending}>{isEdit ? t('common.saveChanges') : t('contacts.addContact')}</Button>
                 </div>
             </form>
         </Modal>
@@ -61,12 +63,13 @@ export function Contacts() {
     const { data: contacts = [], isLoading } = useContacts();
     const { remove } = useContactMutations();
     const toast = useToast();
+    const t = useT();
 
     const handleDelete = async (contact) => {
         try {
             await remove.mutateAsync(contact.id);
-            toast('Contact deleted', 'success');
-        } catch (err) { toast(err?.message || 'Error deleting contact', 'error'); }
+            toast(t('contacts.deleted'), 'success');
+        } catch (err) { toast(err?.message || t('contacts.deleteError'), 'error'); }
         setConfirmDel(null);
     };
 
@@ -80,22 +83,22 @@ export function Contacts() {
     const initial = (c) => c.name.charAt(0).toUpperCase();
     const actions = (contact) => (
         <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
-            <button type="button" aria-label={`Edit ${contact.name}`} title="Edit" onClick={() => setModal(contact)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
+            <button type="button" aria-label={t('wallets.editNamed', { name: contact.name })} title={t('common.edit')} onClick={() => setModal(contact)} className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
                 <PencilIcon className="h-4 w-4" />
             </button>
-            <button type="button" aria-label={`Delete ${contact.name}`} title="Delete" onClick={() => setConfirmDel(contact)} className="flex h-8 w-8 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10">
+            <button type="button" aria-label={t('wallets.deleteNamed', { name: contact.name })} title={t('common.delete')} onClick={() => setConfirmDel(contact)} className="flex h-8 w-8 items-center justify-center rounded-full text-destructive transition-colors hover:bg-destructive/10">
                 <TrashIcon className="h-4 w-4" />
             </button>
         </div>
     );
-    const details = (contact) => [contact.email, contact.phone].filter(Boolean).join(' · ') || 'No contact details';
+    const details = (contact) => [contact.email, contact.phone].filter(Boolean).join(' · ') || t('contacts.noDetails');
 
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Contacts"
-                subtitle="People and companies you link to transactions"
-                actions={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> New contact</Button>}
+                title={t('contacts.title')}
+                subtitle={t('contacts.subtitle')}
+                actions={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> {t('contacts.newContact')}</Button>}
             />
 
             {isLoading ? (
@@ -104,21 +107,21 @@ export function Contacts() {
                 </div>
             ) : contacts.length === 0 ? (
                 <Tile>
-                    <EmptyState icon={UsersIcon} title="No contacts yet"
-                        description="Add people or companies to link them to your transactions."
-                        action={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> Add first contact</Button>} />
+                    <EmptyState icon={UsersIcon} title={t('contacts.emptyTitle')}
+                        description={t('contacts.emptyDesc')}
+                        action={<Button onClick={() => setModal('new')}><PlusIcon className="h-4 w-4" /> {t('contacts.addFirst')}</Button>} />
                 </Tile>
             ) : (
                 <Panel
-                    title={`${contacts.length} ${contacts.length === 1 ? 'contact' : 'contacts'}`}
-                    subtitle="Used in the “For who” field of a transaction"
+                    title={t(contacts.length === 1 ? 'contacts.countOne' : 'contacts.count', { n: contacts.length })}
+                    subtitle={t('contacts.listSub')}
                     actions={<ViewToggle value={viewMode} onChange={setViewMode} />}
                 >
                     <div className="mb-3 sm:max-w-sm">
-                        <Input placeholder="Search name, email or phone" value={search} onChange={e => setSearch(e.target.value)} startContent={<MagnifyingGlassIcon className="h-4 w-4 text-muted-foreground" />} aria-label="Search contacts" />
+                        <Input placeholder={t('contacts.searchPlaceholder')} value={search} onChange={e => setSearch(e.target.value)} startContent={<MagnifyingGlassIcon className="h-4 w-4 text-muted-foreground" />} aria-label={t('contacts.searchLabel')} />
                     </div>
                     {filteredContacts.length === 0 ? (
-                        <Tile><p className="py-6 text-center text-sm text-muted-foreground">No contacts match “{search}”.</p></Tile>
+                        <Tile><p className="py-6 text-center text-sm text-muted-foreground">{t('contacts.noMatch', { q: search })}</p></Tile>
                     ) : viewMode === 'list' ? (
                         <Tile className="!p-0 overflow-hidden">
                             <ul className="divide-y divide-border">
@@ -148,7 +151,7 @@ export function Contacts() {
                                     <div className="mt-auto space-y-1 text-sm text-muted-foreground">
                                         {contact.email && <p className="flex items-center gap-2 truncate" title={contact.email}><EnvelopeIcon className="h-4 w-4 shrink-0" />{contact.email}</p>}
                                         {contact.phone && <p className="flex items-center gap-2 truncate"><PhoneIcon className="h-4 w-4 shrink-0" />{contact.phone}</p>}
-                                        {!contact.email && !contact.phone && <p className="text-xs">No contact details</p>}
+                                        {!contact.email && !contact.phone && <p className="text-xs">{t('contacts.noDetails')}</p>}
                                     </div>
                                 </Tile>
                             ))}
@@ -162,8 +165,8 @@ export function Contacts() {
             )}
             <ConfirmModal
                 open={!!confirmDel}
-                title={`Delete "${confirmDel?.name}"?`}
-                description="This contact will be removed. Any transactions linked to this contact will keep their records but will no longer be linked to this person."
+                title={t('categories.deleteNamed', { name: confirmDel?.name })}
+                description={t('contacts.deleteDesc')}
                 onConfirm={() => handleDelete(confirmDel)}
                 onCancel={() => setConfirmDel(null)}
             />

@@ -18,11 +18,11 @@ import { useCategories } from '@/features/categories/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
 import { Modal, AmountInput, Field, EmptyState, ConfirmModal, DatePicker as CustomDatePicker, CountUp, PageHeader, Panel, RingProgress, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useDateFormat, useFormatAmount, useT } from '@/hooks/useTranslation';
 import { TransactionModal } from '@/pages/Transactions';
 import { toISODate } from '@/lib/date';
 
-function getErrorMessage(err, fallback = 'Error saving budget') {
+function getErrorMessage(err, fallback) {
     return err instanceof Error && err.message ? err.message : fallback;
 }
 
@@ -32,6 +32,7 @@ function BudgetModal({ open, onClose, budget }) {
     const { create, update } = useBudgetMutations();
     const { data: categoryTree = [] } = useCategories();
     const toast = useToast();
+    const t = useT();
     const isEdit = !!budget;
 
     const flatCats = useMemo(() => {
@@ -51,9 +52,9 @@ function BudgetModal({ open, onClose, budget }) {
         try {
             if (isEdit) await update.mutateAsync({ id: budget.id, ...form });
             else await create.mutateAsync(form);
-            toast(`Budget ${isEdit ? 'updated' : 'created'}!`, 'success');
+            toast(t(isEdit ? 'budgets.updated' : 'budgets.created'), 'success');
             onClose();
-        } catch (err) { toast(getErrorMessage(err), 'error'); }
+        } catch (err) { toast(getErrorMessage(err, t('budgets.saveError')), 'error'); }
     };
 
     const handleFormChange = (k, v) => setForm(f => ({ ...f, [k]: v }));
@@ -63,11 +64,11 @@ function BudgetModal({ open, onClose, budget }) {
     }, [buildFormState]);
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Budget' : 'New Budget'}>
+        <Modal open={open} onClose={onClose} title={isEdit ? t('budgets.editTitle') : t('budgets.addTitle')}>
             <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroSelect 
-                    label="Category"
-                    placeholder="Select category"
+                    label={t('budgets.category')}
+                    placeholder={t('budgets.selectCategory')}
                     selectedKeys={form.categoryId ? [form.categoryId] : []}
                     onSelectionChange={keys => handleFormChange('categoryId', Array.from(keys)[0])}
                     variant="flat"
@@ -77,33 +78,33 @@ function BudgetModal({ open, onClose, budget }) {
                 </HeroSelect>
 
                 <div className="grid grid-cols-2 gap-4">
-                    <Field label="Limit Amount">
+                    <Field label={t('budgets.limitAmount')}>
                         <AmountInput placeholder="0.00" value={form.amount} onChange={e => handleFormChange('amount', e.target.value)} required />
                     </Field>
                     <HeroSelect 
-                        label="Period"
+                        label={t('budgets.period')}
                         selectedKeys={[form.period]} 
                         onSelectionChange={keys => handleFormChange('period', Array.from(keys)[0])}
                         variant="flat"
                     >
-                        <SelectItem key="monthly" textValue="Monthly">Monthly</SelectItem>
-                        <SelectItem key="weekly" textValue="Weekly">Weekly</SelectItem>
-                        <SelectItem key="biweekly" textValue="Biweekly">Biweekly</SelectItem>
+                        {['monthly', 'weekly', 'biweekly'].map((p) => (
+                            <SelectItem key={p} textValue={t(`budgets.periods.${p}`)}>{t(`budgets.periods.${p}`)}</SelectItem>
+                        ))}
                     </HeroSelect>
                 </div>
 
-                <Field label="Start Date">
+                <Field label={t('budgets.startDate')}>
                     <CustomDatePicker value={form.startDate} onChange={(val) => handleFormChange('startDate', val)} />
                 </Field>
 
                 <label htmlFor="rollover" className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted px-3.5 text-sm">
                     <input type="checkbox" id="rollover" checked={form.rollover} onChange={e => handleFormChange('rollover', e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-                    Roll unused budget into the next period
+                    {t('budgets.rolloverLabel')}
                 </label>
 
                 <div className="flex gap-2 justify-end pt-4 border-t border-border">
-                    <Button variant="light" onClick={onClose}>Cancel</Button>
-                    <Button color="primary" type="submit" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save Changes' : 'Create Budget'}</Button>
+                    <Button variant="light" onClick={onClose}>{t('common.cancel')}</Button>
+                    <Button color="primary" type="submit" isLoading={create.isPending || update.isPending}>{isEdit ? t('common.saveChanges') : t('budgets.createBudget')}</Button>
                 </div>
             </form>
         </Modal>
@@ -120,6 +121,8 @@ export function Budgets() {
     const [confirmDel, setConfirmDel] = useState(null);
     const [transactionModal, setTransactionModal] = useState(null);
     const toast = useToast();
+    const t = useT();
+    const fmtDate = useDateFormat();
     const { budgetOrder, setBudgetOrder } = useSettingsStore();
 
     const { data: budgets = [], isLoading } = useBudgets({ month: month + 1, year });
@@ -164,7 +167,7 @@ export function Budgets() {
     };
 
     const handleDelete = async () => {
-        try { await remove.mutateAsync(confirmDel); toast('Budget deleted', 'success'); } catch (err) { toast(getErrorMessage(err, 'Error deleting budget'), 'error'); }
+        try { await remove.mutateAsync(confirmDel); toast(t('budgets.deleted'), 'success'); } catch (err) { toast(getErrorMessage(err, t('budgets.deleteError')), 'error'); }
         setConfirmDel(null);
     };
 
@@ -194,13 +197,13 @@ export function Budgets() {
 
     const actions = (b) => (
         <div className="flex shrink-0 gap-0.5 transition-opacity md:opacity-0 md:group-hover:opacity-100 md:group-focus-within:opacity-100">
-            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add expense to ${b.category?.name}`} title="Add expense" onClick={() => openBudgetExpense(b)}>
+            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={t('budgets.addExpenseTo', { name: b.category?.name })} title={t('budgets.addExpense')} onClick={() => openBudgetExpense(b)}>
                 <PlusIcon className="h-4 w-4" />
             </Button>
-            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${b.category?.name} budget`} title="Edit" onClick={() => setModal(b)}>
+            <Button isIconOnly size="sm" variant="light" aria-label={t('budgets.editNamed', { name: b.category?.name })} title={t('common.edit')} onClick={() => setModal(b)}>
                 <PencilIcon className="h-4 w-4 text-muted-foreground" />
             </Button>
-            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${b.category?.name} budget`} title="Delete" onClick={() => setConfirmDel(b.id)}>
+            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('budgets.deleteNamed', { name: b.category?.name })} title={t('common.delete')} onClick={() => setConfirmDel(b.id)}>
                 <TrashIcon className="h-4 w-4" />
             </Button>
         </div>
@@ -209,23 +212,23 @@ export function Budgets() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Budgets"
-                subtitle="Spending limits per category, month by month"
+                title={t('budgets.title')}
+                subtitle={t('budgets.subtitleLong')}
                 actions={
                     <>
                         <HeroSelect
-                            aria-label="Month"
+                            aria-label={t('dashboard.selectMonth')}
                             className="w-36"
                             triggerClassName="rounded-full border-transparent"
                             selectedKeys={[String(month)]}
                             onSelectionChange={keys => setMonthIdx(Number(Array.from(keys)[0]))}
                         >
                             {Array.from({ length: 12 }).map((_, i) => (
-                                <SelectItem key={String(i)} textValue={format(new Date(2000, i, 1), 'MMMM')}>{format(new Date(2000, i, 1), 'MMMM')}</SelectItem>
+                                <SelectItem key={String(i)} textValue={fmtDate(new Date(2000, i, 1), 'LLLL')}>{fmtDate(new Date(2000, i, 1), 'LLLL')}</SelectItem>
                             ))}
                         </HeroSelect>
                         <HeroSelect
-                            aria-label="Year"
+                            aria-label={t('dashboard.selectYear')}
                             className="w-24"
                             triggerClassName="rounded-full border-transparent"
                             selectedKeys={[String(year)]}
@@ -237,7 +240,7 @@ export function Budgets() {
                             })}
                         </HeroSelect>
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal('new')}>
-                            New budget
+                            {t('budgets.newBudget')}
                         </Button>
                     </>
                 }
@@ -247,23 +250,23 @@ export function Budgets() {
                 <div className="stagger grid grid-cols-2 gap-3 lg:grid-cols-4">
                     <Tile inverse className="col-span-2 flex flex-col gap-4">
                         <div className="flex items-center justify-between gap-3">
-                            <span className="text-sm font-medium">Spent this month</span>
-                            <span className="text-xs text-inverse-foreground/60">{budgetSummary.totalPct}% of all budgets</span>
+                            <span className="text-sm font-medium">{t('budgets.spentThisMonth')}</span>
+                            <span className="text-xs text-inverse-foreground/60">{t('budgets.pctOfAll', { pct: budgetSummary.totalPct })}</span>
                         </div>
                         <p className="truncate text-3xl font-semibold tabular-nums tracking-tight">
                             <CountUp value={budgetSummary.totalSpent} format={fmt} />
                             <span className="text-base font-normal text-inverse-foreground/60"> / {fmt(budgetSummary.totalBudget)}</span>
                         </p>
-                        <Progress value={Math.min(budgetSummary.totalPct, 100)} color={overTone} size="md" className="bg-white/15" aria-label="All budgets used" />
+                        <Progress value={Math.min(budgetSummary.totalPct, 100)} color={overTone} size="md" className="bg-white/15" aria-label={t('budgets.allUsed')} />
                     </Tile>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
-                        <p className="text-sm font-medium">Total budget</p>
-                        <p className="mt-6 text-xs text-muted-foreground">{sortedBudgets.length} categories</p>
+                        <p className="text-sm font-medium">{t('budgets.totalBudget')}</p>
+                        <p className="mt-6 text-xs text-muted-foreground">{t('budgets.categoryCount', { n: sortedBudgets.length })}</p>
                         <p className="mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl">{fmt(budgetSummary.totalBudget)}</p>
                     </div>
                     <div className="rounded-[22px] bg-panel p-4 sm:p-5">
-                        <p className="text-sm font-medium">{budgetSummary.totalRemaining < 0 ? 'Over budget' : 'Left to spend'}</p>
-                        <p className="mt-6 text-xs text-muted-foreground">{budgetSummary.totalRemaining < 0 ? 'Above your limits' : 'Before hitting limits'}</p>
+                        <p className="text-sm font-medium">{t(budgetSummary.totalRemaining < 0 ? 'budgets.overBudget' : 'budgets.leftToSpend')}</p>
+                        <p className="mt-6 text-xs text-muted-foreground">{t(budgetSummary.totalRemaining < 0 ? 'budgets.aboveLimits' : 'budgets.beforeLimits')}</p>
                         <p className={`mt-0.5 truncate text-xl font-semibold tabular-nums tracking-tight sm:text-2xl ${budgetSummary.totalRemaining < 0 ? 'text-destructive' : ''}`}>
                             {fmt(Math.abs(budgetSummary.totalRemaining))}
                         </p>
@@ -277,10 +280,10 @@ export function Budgets() {
                 </div>
             ) : sortedBudgets.length === 0 ? (
                 <Tile>
-                    <EmptyState icon={ArchiveBoxIcon} title="No budgets for this month" description="Set a spending limit for a category to see how the month is pacing." action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>Create budget</Button>} />
+                    <EmptyState icon={ArchiveBoxIcon} title={t('budgets.emptyMonth')} description={t('budgets.emptyMonthDesc')} action={<Button color="primary" onClick={() => setModal('new')} startContent={<PlusIcon className="h-4 w-4" />}>{t('budgets.createBudget')}</Button>} />
                 </Tile>
             ) : viewMode === 'grid' ? (
-                <Panel title="Category budgets" subtitle="Drag the handle to reorder" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={t('budgets.categoryBudgets')} subtitle={t('budgets.dragHint')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <DragDropContext onDragEnd={handleDragEnd}>
                         <Droppable droppableId="budgets" direction="horizontal" isDropDisabled={false}>
                             {(provided) => (
@@ -294,25 +297,25 @@ export function Budgets() {
                                                         <Tile className={`group flex flex-col gap-5 ${snapshot.isDragging ? 'shadow-2xl ring-2 ring-primary/30' : ''}`}>
                                                             <div className="flex items-start justify-between gap-2">
                                                                 <div className="flex min-w-0 items-center gap-2.5">
-                                                                    <span {...provided.dragHandleProps} aria-label="Drag to reorder" className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-full bg-primary-3 text-primary">
+                                                                    <span {...provided.dragHandleProps} aria-label={t('budgets.dragToReorder')} className="flex h-9 w-9 shrink-0 cursor-grab items-center justify-center rounded-full bg-primary-3 text-primary">
                                                                         <EllipsisVerticalIcon className="h-4 w-4" />
                                                                     </span>
                                                                     <div className="min-w-0">
                                                                         <h3 className="truncate font-medium leading-tight">{b.category?.name}</h3>
-                                                                        <p className="text-xs capitalize text-muted-foreground">{b.period}{b.rollover ? ' · rollover' : ''}</p>
+                                                                        <p className="text-xs text-muted-foreground">{t(`budgets.periods.${b.period}`)}{b.rollover ? ` · ${t('budgets.rolloverShort')}` : ''}</p>
                                                                     </div>
                                                                 </div>
                                                                 {actions(b)}
                                                             </div>
                                                             <div className="flex items-center gap-4">
-                                                                <RingProgress size={72} stroke={8} value={st.pct} tone={st.tone} label={`${b.category?.name} used`}>
+                                                                <RingProgress size={72} stroke={8} value={st.pct} tone={st.tone} label={t('budgets.usedNamed', { name: b.category?.name })}>
                                                                     <span className={`text-sm font-semibold tabular-nums ${st.text}`}>{st.pct}%</span>
                                                                 </RingProgress>
                                                                 <div className="min-w-0">
                                                                     <p className={`truncate text-2xl font-semibold tabular-nums tracking-tight ${st.text}`}>{fmt(b.spent)}</p>
-                                                                    <p className="text-xs text-muted-foreground">of {fmt(Number(b.amount))}</p>
+                                                                    <p className="text-xs text-muted-foreground">{t('budgets.ofAmount', { amount: fmt(Number(b.amount)) })}</p>
                                                                     <p className={`mt-1 text-xs font-medium ${st.left < 0 ? 'text-destructive' : 'text-success'}`}>
-                                                                        {st.left < 0 ? `${fmt(Math.abs(st.left))} over` : `${fmt(st.left)} left`}
+                                                                        {st.left < 0 ? t('budgets.overAmount', { amount: fmt(Math.abs(st.left)) }) : t('dashboard.amountLeft', { amount: fmt(st.left) })}
                                                                     </p>
                                                                 </div>
                                                             </div>
@@ -329,7 +332,7 @@ export function Budgets() {
                     </DragDropContext>
                 </Panel>
             ) : (
-                <Panel title="Category budgets" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={t('budgets.categoryBudgets')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {sortedBudgets.map(b => {
@@ -338,15 +341,15 @@ export function Budgets() {
                                     <li key={b.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
                                         <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
                                             <p className="truncate font-medium">{b.category?.name}</p>
-                                            <p className="text-xs capitalize text-muted-foreground">{b.period}{b.rollover ? ' · rollover' : ''}</p>
+                                            <p className="text-xs text-muted-foreground">{t(`budgets.periods.${b.period}`)}{b.rollover ? ` · ${t('budgets.rolloverShort')}` : ''}</p>
                                         </div>
                                         <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
-                                            <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="flex-1" aria-label={`${b.category?.name} used`} />
+                                            <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="flex-1" aria-label={t('budgets.usedNamed', { name: b.category?.name })} />
                                             <span className={`w-10 text-right text-xs tabular-nums ${st.text}`}>{st.pct}%</span>
                                         </div>
                                         <div className="shrink-0 text-right">
                                             <p className={`text-sm font-semibold tabular-nums ${st.text}`}>{fmt(b.spent)}</p>
-                                            <p className="text-xs tabular-nums text-muted-foreground">of {fmt(Number(b.amount))}</p>
+                                            <p className="text-xs tabular-nums text-muted-foreground">{t('budgets.ofAmount', { amount: fmt(Number(b.amount)) })}</p>
                                         </div>
                                         {actions(b)}
                                     </li>
@@ -360,7 +363,7 @@ export function Budgets() {
             {modal === 'new' && <BudgetModal open onClose={() => setModal(null)} />}
             {modal && modal !== 'new' && <BudgetModal open onClose={() => setModal(null)} budget={modal} />}
             {transactionModal && <TransactionModal open onClose={() => setTransactionModal(null)} transaction={transactionModal} />}
-            <ConfirmModal open={!!confirmDel} title="Delete Budget" description="This budget will be deleted. Transactions will not be affected." onConfirm={handleDelete} onCancel={() => setConfirmDel(null)} />
+            <ConfirmModal open={!!confirmDel} title={t('budgets.deleteTitle')} description={t('budgets.deleteDesc')} onConfirm={handleDelete} onCancel={() => setConfirmDel(null)} />
         </div>
     );
 }

@@ -56,8 +56,17 @@ function selectedWalletValue(keys) {
   return key === NO_DEFAULT_WALLET ? "" : key;
 }
 
+// Renders `code` spans inside a translated sentence.
+function withCode(text) {
+  return String(text).split(/`([^`]+)`/).map((part, i) =>
+    i % 2 === 1 ? <span key={i} className="font-mono">{part}</span> : part,
+  );
+}
+
 function TelegramBotSettings() {
   const toast = useToast();
+  const t = useT();
+  const locale = useSettingsStore((s) => s.language) === "vi" ? "vi-VN" : "en-US";
   const { data: wallets = [] } = useWallets();
   const [status, setStatus] = useState(null);
   const [selectedWalletId, setSelectedWalletId] = useState("");
@@ -129,9 +138,9 @@ function TelegramBotSettings() {
       );
       if (error) throw error;
       setLinkCode(data);
-      toast("Telegram link code created.", "success");
+      toast(t("tg.codeCreated"), "success");
     } catch (error) {
-      toast(error.message || "Could not create Telegram link code.", "error");
+      toast(error.message || t("tg.codeError"), "error");
     } finally {
       setLoading(false);
     }
@@ -148,9 +157,9 @@ function TelegramBotSettings() {
       });
       if (error) throw error;
       await loadStatus();
-      toast("Telegram wallet fallback updated.", "success");
+      toast(t("tg.walletUpdated"), "success");
     } catch (error) {
-      toast(error.message || "Could not update default wallet.", "error");
+      toast(error.message || t("tg.walletError"), "error");
     } finally {
       setLoading(false);
     }
@@ -166,9 +175,9 @@ function TelegramBotSettings() {
       setStatus(null);
       setLinkCode(null);
       setWeeklyAlertsEnabled(true);
-      toast("Telegram account unlinked.", "success");
+      toast(t("tg.unlinked"), "success");
     } catch (error) {
-      toast(error.message || "Could not unlink Telegram.", "error");
+      toast(error.message || t("tg.unlinkError"), "error");
     } finally {
       setLoading(false);
     }
@@ -188,12 +197,12 @@ function TelegramBotSettings() {
       await loadStatus();
       toast(
         enabled
-          ? "Weekly Telegram reminders turned on."
-          : "Weekly Telegram reminders turned off.",
+          ? t("tg.weeklyOn")
+          : t("tg.weeklyOff"),
         "success",
       );
     } catch (error) {
-      toast(error.message || "Could not update weekly reminders.", "error");
+      toast(error.message || t("tg.weeklyError"), "error");
     } finally {
       setLoading(false);
     }
@@ -207,15 +216,15 @@ function TelegramBotSettings() {
       });
       if (error) throw error;
       if (data?.sent) {
-        toast("Weekly reminder preview sent to Telegram.", "success");
+        toast(t("tg.previewSent"), "success");
       } else {
         toast(
-          data?.message || "No reminder was sent because everything looks healthy right now.",
+          data?.message || t("tg.previewHealthy"),
           "success",
         );
       }
     } catch (error) {
-      toast(error.message || "Could not send weekly preview.", "error");
+      toast(error.message || t("tg.previewError"), "error");
     } finally {
       setLoading(false);
     }
@@ -235,9 +244,9 @@ function TelegramBotSettings() {
       });
       if (error) throw error;
       await loadStatus();
-      toast("Weekly reminder preferences updated.", "success");
+      toast(t("tg.prefsUpdated"), "success");
     } catch (error) {
-      toast(error.message || "Could not update reminder preferences.", "error");
+      toast(error.message || t("tg.prefsError"), "error");
     } finally {
       setLoading(false);
     }
@@ -252,9 +261,9 @@ function TelegramBotSettings() {
         .eq("id", templateId);
       if (error) throw error;
       await loadTemplates();
-      toast("Telegram template deleted.", "success");
+      toast(t("tg.templateDeleted"), "success");
     } catch (error) {
-      toast(error.message || "Could not delete template.", "error");
+      toast(error.message || t("tg.templateDeleteError"), "error");
     } finally {
       setLoading(false);
     }
@@ -276,9 +285,9 @@ function TelegramBotSettings() {
     const category = item.category?.name ? " · " + item.category.name : "";
     const smart =
       item.smart_config?.kind === "monthly_sequence_description"
-        ? " · auto count/month"
+        ? " · " + t("tg.autoCount")
         : "";
-    return `${item.type} ${formatTemplateAmount(item.amount)}${wallet}${category}${smart}`;
+    return `${t(`transactions.${item.type}`)} ${formatTemplateAmount(item.amount)}${wallet}${category}${smart}`;
   };
 
   return (
@@ -288,13 +297,11 @@ function TelegramBotSettings() {
           <div>
             <p className="text-sm font-semibold text-foreground">
               {status
-                ? "Linked to " +
-                  (status.first_name || status.username || "Telegram")
-                : "Not linked yet"}
+                ? t("tg.linkedTo", { name: status.first_name || status.username || "Telegram" })
+                : t("tg.notLinked")}
             </p>
             <p className="text-xs font-medium text-muted-foreground mt-1">
-              Send Vietnamese or English transaction messages to your bot. They
-              will be saved directly to this account.
+              {t("tg.intro")}
             </p>
           </div>
           <Chip
@@ -302,13 +309,13 @@ function TelegramBotSettings() {
             variant="flat"
             className="font-bold w-fit"
           >
-            {status ? "Connected" : "Setup needed"}
+            {status ? t("tg.connected") : t("tg.setupNeeded")}
           </Chip>
         </div>
 
         <HeroSelect
-          label="Fallback wallet"
-          description="Optional. If empty, Telegram messages must mention a wallet."
+          label={t("tg.fallbackWallet")}
+          description={t("tg.fallbackDesc")}
           selectedKeys={[walletSelectionKey(selectedWalletId)]}
           onSelectionChange={(keys) =>
             setSelectedWalletId(selectedWalletValue(keys))
@@ -316,8 +323,8 @@ function TelegramBotSettings() {
           variant="flat"
           isDisabled={wallets.length === 0}
         >
-          <SelectItem key={NO_DEFAULT_WALLET} textValue="No fallback wallet">
-            No fallback wallet
+          <SelectItem key={NO_DEFAULT_WALLET} textValue={t("tg.noFallback")}>
+            {t("tg.noFallback")}
           </SelectItem>
           {wallets.map((wallet) => (
             <SelectItem key={wallet.id} textValue={wallet.name}>
@@ -329,13 +336,13 @@ function TelegramBotSettings() {
         {linkCode && (
           <div className="rounded-2xl bg-muted p-4">
             <p className="text-xs font-semibold text-muted-foreground">
-              Send this to your Telegram bot
+              {t("tg.sendThis")}
             </p>
             <p className="mt-2 font-mono text-xl font-semibold text-primary">
               {linkCommand}
             </p>
             <p className="mt-1 text-xs text-muted-foreground">
-              Expires at {new Date(linkCode.expiresAt).toLocaleString()}.
+              {t("tg.expiresAt", { time: new Date(linkCode.expiresAt).toLocaleString(locale) })}
             </p>
           </div>
         )}
@@ -347,7 +354,7 @@ function TelegramBotSettings() {
             isLoading={loading}
             startContent={<PaperAirplaneIcon className="h-4 w-4" />}
           >
-            Generate Link Code
+            {t("tg.generate")}
           </Button>
           {status && (
             <>
@@ -356,23 +363,22 @@ function TelegramBotSettings() {
                 onClick={handleUpdateWallet}
                 isLoading={loading}
               >
-                Update Fallback Wallet
+                {t("tg.updateWallet")}
               </Button>
               <Button
                 color="danger"
                 variant="light"
                 onClick={() =>
                   setPendingConfirm({
-                    title: "Unlink Telegram?",
-                    description:
-                      "The bot will stop recording transactions and sending weekly reminders until you link it again with a new code.",
-                    confirmLabel: "Unlink",
+                    title: t("tg.unlinkTitle"),
+                    description: t("tg.unlinkDesc"),
+                    confirmLabel: t("tg.unlink"),
                     run: handleUnlink,
                   })
                 }
                 isLoading={loading}
               >
-                Unlink
+                {t("tg.unlink")}
               </Button>
             </>
           )}
@@ -382,24 +388,24 @@ function TelegramBotSettings() {
       <div className="space-y-5 border-t border-border pt-6 first:border-t-0 first:pt-0">
         <div>
           <p className="text-sm font-semibold text-foreground">
-            Weekly reminders
+            {t("tg.weeklyTitle")}
           </p>
           <p className="text-xs font-medium text-muted-foreground mt-1">
-            Every weekend, the bot can send a quick check-in when budgets are near the limit or goals are at risk of slipping.
+            {t("tg.weeklyDesc")}
           </p>
         </div>
 
         <div className="rounded-2xl bg-muted p-4 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div>
             <p className="font-bold text-foreground">
-              {weeklyAlertsEnabled ? "Weekly reminder is on" : "Weekly reminder is off"}
+              {weeklyAlertsEnabled ? t("tg.reminderOn") : t("tg.reminderOff")}
             </p>
             <p className="text-xs text-muted-foreground mt-1">
-              Reminder goes to the Telegram account linked above. You can test the current message anytime.
+              {t("tg.reminderHint")}
             </p>
             {status?.weekly_alerts_last_sent_at && (
               <p className="text-xs text-muted-foreground mt-2">
-                Last sent: {new Date(status.weekly_alerts_last_sent_at).toLocaleString()}
+                {t("tg.lastSent", { time: new Date(status.weekly_alerts_last_sent_at).toLocaleString(locale) })}
               </p>
             )}
           </div>
@@ -408,7 +414,7 @@ function TelegramBotSettings() {
             variant="flat"
             className="font-bold w-fit"
           >
-            {weeklyAlertsEnabled ? "Enabled" : "Disabled"}
+            {weeklyAlertsEnabled ? t("tg.enabled") : t("tg.disabled")}
           </Chip>
         </div>
 
@@ -422,9 +428,9 @@ function TelegramBotSettings() {
               disabled={!status || !weeklyAlertsEnabled}
             />
             <div>
-              <p className="font-bold text-foreground">Budget risk</p>
+              <p className="font-bold text-foreground">{t("tg.budgetRisk")}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Nhắc khi danh mục nào đó đang tiến gần hoặc vượt ngân sách tháng.
+                {t("tg.budgetRiskDesc")}
               </p>
             </div>
           </label>
@@ -438,9 +444,9 @@ function TelegramBotSettings() {
               disabled={!status || !weeklyAlertsEnabled}
             />
             <div>
-              <p className="font-bold text-foreground">Goal risk</p>
+              <p className="font-bold text-foreground">{t("tg.goalRisk")}</p>
               <p className="text-xs text-muted-foreground mt-1">
-                Nhắc khi goal sắp quá hạn hoặc tiến độ đang chậm.
+                {t("tg.goalRiskDesc")}
               </p>
             </div>
           </label>
@@ -455,23 +461,22 @@ function TelegramBotSettings() {
             />
             <div className="flex-1 space-y-3">
               <div>
-                <p className="font-bold text-foreground">No activity</p>
+                <p className="font-bold text-foreground">{t("tg.noActivity")}</p>
                 <p className="text-xs text-muted-foreground mt-1">
-                  Nhắc khi bạn không ghi giao dịch nào trong một số ngày liên tiếp.
+                  {t("tg.noActivityDesc")}
                 </p>
               </div>
               <HeroSelect
-                label="Inactivity threshold"
+                label={t("tg.threshold")}
                 selectedKeys={[weeklyAlertInactivityDays]}
                 onSelectionChange={(keys) => setWeeklyAlertInactivityDays(String(Array.from(keys)[0] || "7"))}
                 variant="flat"
                 isDisabled={!status || !weeklyAlertsEnabled || !weeklyAlertInactivityEnabled}
                 className="max-w-xs"
               >
-                <SelectItem key="3" textValue="3 days">3 days</SelectItem>
-                <SelectItem key="5" textValue="5 days">5 days</SelectItem>
-                <SelectItem key="7" textValue="7 days">7 days</SelectItem>
-                <SelectItem key="14" textValue="14 days">14 days</SelectItem>
+                {["3", "5", "7", "14"].map((n) => (
+                  <SelectItem key={n} textValue={t("tg.nDays", { n })}>{t("tg.nDays", { n })}</SelectItem>
+                ))}
               </HeroSelect>
             </div>
           </label>
@@ -485,7 +490,7 @@ function TelegramBotSettings() {
             isLoading={loading}
             isDisabled={!status}
           >
-            {weeklyAlertsEnabled ? "Turn off weekly reminder" : "Turn on weekly reminder"}
+            {weeklyAlertsEnabled ? t("tg.turnOff") : t("tg.turnOn")}
           </Button>
           <Button
             variant="bordered"
@@ -493,7 +498,7 @@ function TelegramBotSettings() {
             isLoading={loading}
             isDisabled={!status || !weeklyAlertsEnabled}
           >
-            Save reminder preferences
+            {t("tg.savePrefs")}
           </Button>
           <Button
             variant="flat"
@@ -502,7 +507,7 @@ function TelegramBotSettings() {
             isLoading={loading}
             isDisabled={!status}
           >
-            Send preview to Telegram
+            {t("tg.sendPreview")}
           </Button>
         </div>
       </div>
@@ -510,18 +515,16 @@ function TelegramBotSettings() {
       <div className="space-y-5 border-t border-border pt-6 first:border-t-0 first:pt-0">
         <div>
           <p className="text-sm font-semibold text-foreground">
-            Transaction Templates
+            {t("tg.templatesTitle")}
           </p>
           <p className="text-xs font-medium text-muted-foreground mt-1">
-            Create routines in Telegram, then trigger many transactions with one
-            message. Example:{" "}
-            <span className="font-mono">Nhận lương tháng</span>.
+            {withCode(t("tg.templatesDesc"))}
           </p>
         </div>
 
         <div className="rounded-2xl bg-muted p-4">
           <p className="text-xs font-semibold text-muted-foreground">
-            Create from Telegram
+            {t("tg.createFrom")}
           </p>
           <p className="mt-2 font-mono text-xs md:text-sm font-bold text-primary break-words">
             {templateCommand}
@@ -533,23 +536,13 @@ function TelegramBotSettings() {
             {templateFuelPresetCommand}
           </p>
           <p className="mt-2 text-xs text-muted-foreground">
-            Then send <span className="font-mono">Nhận lương tháng</span>{" "}
-            anytime to create both transactions. Use{" "}
-            <span className="font-mono">/templates</span> to list,{" "}
-            <span className="font-mono">/template edit ...</span> to edit, or{" "}
-            <span className="font-mono">/template delete 1</span> to delete from
-            Telegram. Fuel preset tip:{" "}
-            <span className="font-mono">Đổ xăng</span> will auto-fill{" "}
-            <span className="font-mono">60.000đ</span>, wallet{" "}
-            <span className="font-mono">Tiền mặt</span>, category{" "}
-            <span className="font-mono">Xăng xe</span>, and note format{" "}
-            <span className="font-mono">đổ xăng lần [n]</span> with monthly reset.
+            {withCode(t("tg.templatesHelp"))}
           </p>
         </div>
 
         {templates.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-border p-5 text-sm text-muted-foreground">
-            No templates yet. Create your first one from Telegram.
+            {t("tg.noTemplates")}
           </div>
         ) : (
           <div className="space-y-3">
@@ -564,7 +557,7 @@ function TelegramBotSettings() {
                       {template.name}
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Trigger:{" "}
+                      {t("tg.trigger")}{" "}
                       <span className="font-mono">{template.trigger_text}</span>
                     </p>
                   </div>
@@ -574,14 +567,14 @@ function TelegramBotSettings() {
                     variant="light"
                     onClick={() =>
                       setPendingConfirm({
-                        title: `Delete "${template.name}"?`,
-                        description: `The trigger "${template.trigger_text}" will stop working in Telegram.`,
+                        title: t("categories.deleteNamed", { name: template.name }),
+                        description: t("tg.deleteTemplateDesc", { trigger: template.trigger_text }),
                         run: () => handleDeleteTemplate(template.id),
                       })
                     }
                     isLoading={loading}
                   >
-                    Delete
+                    {t("common.delete")}
                   </Button>
                 </div>
                 <div className="mt-3 space-y-2">
@@ -658,7 +651,7 @@ export function Settings() {
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2 xl:items-start">
         <div className="space-y-4">
-          <Panel title="Appearance" subtitle="How Budgetify looks on this device">
+          <Panel title={t("settings.appearance")} subtitle={t("settings.appearanceSub")}>
             <Tile className="divide-y divide-border">
               <SettingRow icon={ComputerDesktopIcon} title={t("settings.theme")} description={t("settings.themeDesc")}>
                 <Tabs selectedKey={theme} onSelectionChange={setTheme} aria-label={t("settings.theme")} className="w-full md:w-auto">
@@ -691,15 +684,15 @@ export function Settings() {
                       type="color"
                       value={accentColor}
                       onChange={(e) => setAccentColor(e.target.value)}
-                      aria-label="Custom accent colour"
+                      aria-label={t("settings.customAccent")}
                       className="h-6 w-6 cursor-pointer rounded-full border-0 bg-transparent p-0"
                     />
                     <span className="font-mono uppercase">{accentColor}</span>
                   </label>
                 </div>
               </SettingRow>
-              <SettingRow icon={SwatchIcon} title="Neutral tone" description="The grey family used for backgrounds, borders and secondary text" stacked>
-                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label="Neutral tone">
+              <SettingRow icon={SwatchIcon} title={t("settings.neutralTone")} description={t("settings.neutralToneDesc")} stacked>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3" role="radiogroup" aria-label={t("settings.neutralTone")}>
                   {GRAY_SCALES.map((g) => {
                     const active = (grayScale || "gray") === g.value;
                     return (
@@ -728,7 +721,7 @@ export function Settings() {
             </Tile>
           </Panel>
 
-          <Panel title="Language & currency" subtitle="Applies to amounts across the app">
+          <Panel title={t("settings.langCurrency")} subtitle={t("settings.langCurrencySub")}>
             <Tile className="divide-y divide-border">
               <SettingRow icon={LanguageIcon} title={t("settings.language")} description={t("settings.languageDesc")}>
                 <Tabs selectedKey={language} onSelectionChange={setLanguage} aria-label={t("settings.language")}>
@@ -742,13 +735,13 @@ export function Settings() {
                   <Tab key="USD" title="$ USD" />
                 </Tabs>
               </SettingRow>
-              <SettingRow icon={GlobeAltIcon} title="Exchange rate" description={t("settings.exchangeRateHint")} stacked>
+              <SettingRow icon={GlobeAltIcon} title={t("settings.exchangeRate")} description={t("settings.exchangeRateHintLong")} stacked>
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
                   <div className="flex items-center gap-2">
                     <HeroInput
                       type="number"
                       inputMode="numeric"
-                      aria-label="VND per 1 USD"
+                      aria-label={t("settings.vndPerUsd")}
                       value={rateInput}
                       onChange={(e) => setRateInput(e.target.value)}
                       className="w-48"
@@ -756,7 +749,7 @@ export function Settings() {
                       endContent={<span className="text-xs text-muted-foreground">₫</span>}
                     />
                     <Button color="primary" onClick={handleRateApply}>
-                      {saved ? "Saved" : t("common.save")}
+                      {saved ? t("settings.savedShort") : t("common.save")}
                     </Button>
                   </div>
                   <p className="text-xs text-muted-foreground sm:ml-auto">
@@ -768,7 +761,7 @@ export function Settings() {
           </Panel>
         </div>
 
-        <Panel title="Telegram bot" subtitle="Quick-add transactions from a chat, without opening the app">
+        <Panel title={t("tg.title")} subtitle={t("tg.subtitle")}>
           <Tile>
             <TelegramBotSettings />
           </Tile>

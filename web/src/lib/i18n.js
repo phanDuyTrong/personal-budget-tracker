@@ -1,3 +1,5 @@
+import pages from './i18n-pages';
+
 const t = {
     en: {
         nav: {
@@ -168,7 +170,7 @@ const t = {
             bulkDeleteUndone: 'Bulk delete undone',
             bulkDeleteUndoError: 'Could not undo bulk delete',
             undo: 'Undo',
-            addTransaction: 'Add Transaction',
+            addTransaction: 'Add transaction',
             saveChanges: 'Save Changes',
             deleteTitle: 'Delete Transaction',
             deleteDesc: 'This will permanently delete the transaction and reverse the wallet balance.',
@@ -328,7 +330,7 @@ const t = {
     vi: {
         nav: {
             dashboard: 'Tổng quan',
-            wallets: 'Tài khoản',
+            wallets: 'Ví',
             contacts: 'Người liên hệ',
             debts: 'Công nợ',
             transactions: 'Giao dịch',
@@ -351,7 +353,7 @@ const t = {
             darkMode: 'Giao diện tối',
         },
         wallets: {
-            title: 'Tài khoản',
+            title: 'Ví',
         },
         auth: {
             loginTitle: 'Chào mừng trở lại',
@@ -451,7 +453,7 @@ const t = {
             contact: 'Người liên quan',
             trip: 'Chuyến đi',
             amount: 'Số tiền',
-            wallet: 'Tài khoản',
+            wallet: 'Ví',
             reviewed: 'Đã xem',
             actions: 'Thao tác',
             noTransactions: 'Không có giao dịch',
@@ -459,7 +461,7 @@ const t = {
             addTitle: 'Giao dịch mới',
             editTitle: 'Sửa giao dịch',
             selectWallet: 'Chọn tài khoản',
-            toWallet: 'Tài khoản đích',
+            toWallet: 'Ví nhận',
             selectDest: 'Chọn đích',
             searchWallet: 'Tìm tài khoản...',
             searchDestination: 'Tìm tài khoản đích...',
@@ -544,7 +546,7 @@ const t = {
             targetAmount: 'Số tiền mục tiêu',
             currentAmount: 'Số tiền hiện tại',
             deadline: 'Hạn chót',
-            linkedWallet: 'Tài khoản liên kết (tùy chọn)',
+            linkedWallet: 'Ví liên kết (tùy chọn)',
             deleteTitle: 'Xóa mục tiêu',
             deleteDesc: 'Mục tiêu này sẽ bị xóa vĩnh viễn.',
             updateTitle: 'Cập nhật tiến độ',
@@ -597,7 +599,7 @@ const t = {
             txCount: "{n} giao dịch",
             searchDesc: "Tìm mô tả...",
             filters: "Lọc",
-            wallet: "Tài khoản",
+            wallet: "Ví",
             allWallets: "Tất cả tài khoản",
             category: "Danh mục",
             allCategories: "Tất cả danh mục",
@@ -651,5 +653,18 @@ const t = {
         },
     },
 };
+
+function merge(base, extra) {
+    for (const [key, value] of Object.entries(extra)) {
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+            base[key] = merge(base[key] && typeof base[key] === 'object' ? base[key] : {}, value);
+        } else {
+            base[key] = value;
+        }
+    }
+    return base;
+}
+
+merge(t, pages);
 
 export default t;

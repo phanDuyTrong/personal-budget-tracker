@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useTrend } from '@/features/dashboard/hooks';
 import { useSettingsStore } from '@/stores/settingsStore';
-import { useFormatAmount } from '@/hooks/useTranslation';
+import { useDateFormat, useFormatAmount, useT } from '@/hooks/useTranslation';
 import { Panel, Skeleton, Tile } from '@/components/ui';
 import { ResponsiveContainer, BarChart, Bar, Cell, XAxis, YAxis, CartesianGrid, Tooltip } from 'recharts';
 import { Select, SelectItem } from "@/components/ui/compat";
@@ -20,30 +20,23 @@ const COLORS = {
 
 const CHART_MARGIN = { top: 8, right: 0, left: 0, bottom: 0 };
 
-const PERIODS = [
-    { id: 'day', label: 'Daily' },
-    { id: 'week', label: 'Weekly' },
-    { id: 'month', label: 'Monthly' },
-    { id: 'year', label: 'Yearly' },
-];
+const PERIODS = ['day', 'week', 'month', 'year'];
 
-const PERIOD_NOUN = { day: 'day', week: 'week', month: 'month', year: 'year' };
-
-const ChartTooltip = ({ active, payload, label, fmtMasked }) => {
+const ChartTooltip = ({ active, payload, label, fmtMasked, t }) => {
     if (!active || !payload || payload.length === 0) return null;
     const point = payload[0].payload;
     const net = point.income - point.expense;
     const rows = [
-        { name: 'Net Worth', color: COLORS.netWorth, value: point.netWorth },
-        { name: 'Income', color: COLORS.income, value: point.income },
-        { name: 'Expense', color: COLORS.expense, value: point.expense },
-        { name: 'Net Cash Flow', color: net >= 0 ? COLORS.positive : COLORS.negative, value: net },
+        { name: t('trend.netWorth'), color: COLORS.netWorth, value: point.netWorth },
+        { name: t('trend.income'), color: COLORS.income, value: point.income },
+        { name: t('trend.expense'), color: COLORS.expense, value: point.expense },
+        { name: t('trend.netCashFlow'), color: net >= 0 ? COLORS.positive : COLORS.negative, value: net },
     ];
     return (
         <div className="rounded-2xl border border-border bg-popover text-popover-foreground p-4 shadow-xl min-w-[220px]">
             <p className="font-semibold mb-1">{label}</p>
             {point.isCurrent && (
-                <p className="text-xs font-medium text-warning mb-3">In progress</p>
+                <p className="text-xs font-medium text-warning mb-3">{t('trend.inProgress')}</p>
             )}
             <div className="space-y-2 border-t border-border pt-3">
                 {rows.map((row) => (
@@ -73,9 +66,15 @@ function niceStep(max, divisions) {
 export function TrendChart({ className = '' }) {
     const gid = 'trend' + React.useId().replace(/[^a-zA-Z0-9_-]/g, '');
     const [period, setPeriod] = useState('month');
-    const { data: trendData, isLoading } = useTrend(period);
+    const { data: rawTrend, isLoading } = useTrend(period);
     const { hideBalances } = useSettingsStore();
     const fmt = useFormatAmount();
+    const t = useT();
+    const fmtDate = useDateFormat();
+    // Month labels follow the app language rather than the browser's.
+    const trendData = useMemo(() => (period === 'month' && rawTrend
+        ? rawTrend.map((d) => ({ ...d, label: fmtDate(d.dateForSort, 'MMM yy') }))
+        : rawTrend), [rawTrend, period, fmtDate]);
 
     const fmtMasked = (amount) => (hideBalances ? '***' : fmt(amount));
     const fmtAxis = (value) => {
@@ -99,16 +98,14 @@ export function TrendChart({ className = '' }) {
         return [0, step, step * 2, step * 3];
     }, [trendData]);
 
-    const noun = PERIOD_NOUN[period];
-
     return (
         <Panel
             className={className}
-            title="Summary"
-            subtitle="Money in and out over time"
+            title={t('trend.title')}
+            subtitle={t('trend.subtitle')}
             actions={
                 <Select
-                    aria-label="Chart period"
+                    aria-label={t('trend.period')}
                     size="sm"
                     className="w-32"
                     triggerClassName="rounded-full border-transparent"
@@ -116,7 +113,7 @@ export function TrendChart({ className = '' }) {
                     onSelectionChange={(keys) => setPeriod(Array.from(keys)[0])}
                 >
                     {PERIODS.map((p) => (
-                        <SelectItem key={p.id} textValue={p.label}>{p.label}</SelectItem>
+                        <SelectItem key={p} textValue={t(`trend.periods.${p}`)}>{t(`trend.periods.${p}`)}</SelectItem>
                     ))}
                 </Select>
             }
@@ -124,8 +121,8 @@ export function TrendChart({ className = '' }) {
             <Tile className="flex flex-1 flex-col">
                 <div className="grid grid-cols-2 gap-2">
                     {[
-                        { label: 'Total income', value: totals.income, Icon: ArrowDownLeftIcon, tone: 'bg-success/10 text-success' },
-                        { label: 'Total spent', value: totals.expense, Icon: ArrowUpRightIcon, tone: 'bg-destructive/10 text-destructive' },
+                        { label: t('trend.totalIncome'), value: totals.income, Icon: ArrowDownLeftIcon, tone: 'bg-success/10 text-success' },
+                        { label: t('trend.totalSpent'), value: totals.expense, Icon: ArrowUpRightIcon, tone: 'bg-destructive/10 text-destructive' },
                     ].map(({ label, value, Icon, tone }) => (
                         <div key={label} className="flex min-w-0 items-center gap-3 rounded-2xl bg-muted/60 p-3">
                             <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${tone}`}><Icon className="h-4 w-4" /></span>
@@ -141,7 +138,7 @@ export function TrendChart({ className = '' }) {
                     <Skeleton className="mt-5 h-[240px] w-full rounded-2xl" />
                 ) : !trendData || trendData.length === 0 ? (
                     <div className="mt-5 flex h-[240px] items-center justify-center text-sm text-muted-foreground">
-                        Not enough data to draw a trend yet.
+                        {t('trend.notEnough')}
                     </div>
                 ) : (
                     <>
@@ -176,20 +173,20 @@ export function TrendChart({ className = '' }) {
                                         tickLine={false}
                                         tick={{ fontSize: 11, fill: 'var(--muted-foreground)' }}
                                     />
-                                    <Tooltip content={<ChartTooltip fmtMasked={fmtMasked} />} cursor={{ fill: 'var(--muted)', radius: 12 }} />
-                                    <Bar dataKey="income" name="Income" fill={`url(#${gid}-in)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
+                                    <Tooltip content={<ChartTooltip fmtMasked={fmtMasked} t={t} />} cursor={{ fill: 'var(--muted)', radius: 12 }} />
+                                    <Bar dataKey="income" name={t('trend.income')} fill={`url(#${gid}-in)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
                                         {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.6 : 1} />)}
                                     </Bar>
-                                    <Bar dataKey="expense" name="Expense" fill={`url(#${gid}-out)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
+                                    <Bar dataKey="expense" name={t('trend.expense')} fill={`url(#${gid}-out)`} radius={[999, 999, 999, 999]} maxBarSize={22}>
                                         {trendData.map((d) => <Cell key={d.label} fillOpacity={d.isCurrent ? 0.6 : 1} />)}
                                     </Bar>
                                 </BarChart>
                             </ResponsiveContainer>
                         </div>
                         <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-                            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS.expense }} />Spent</span>
-                            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS.income }} />Income</span>
-                            {trendData.some((d) => d.isCurrent) && <span className="ml-auto">Faded bars: this {noun}, still in progress</span>}
+                            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS.expense }} />{t('trend.spent')}</span>
+                            <span className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: COLORS.income }} />{t('trend.income')}</span>
+                            {trendData.some((d) => d.isCurrent) && <span className="ml-auto">{t(`trend.fadedHint.${period}`)}</span>}
                         </div>
                     </>
                 )}

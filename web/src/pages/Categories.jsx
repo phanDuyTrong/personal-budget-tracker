@@ -11,6 +11,7 @@ import { Modal as HeroModal, ModalContent, ModalHeader, ModalBody, ModalFooter }
 import { useCategories, useCategoryMutations } from '@/features/categories/hooks';
 import { Modal, Field, EmptyState, ConfirmModal, DynamicIcon,  PageHeader , Panel, Tile, ViewToggle, useViewMode } from '@/components/ui';
 import { useToast } from '@/components/ui/useToast';
+import { useT } from '@/hooks/useTranslation';
 
 const ICONS = [
     'HomeIcon', 'ShoppingCartIcon', 'TruckIcon', 'PaperAirplaneIcon', 'PuzzlePieceIcon', 
@@ -30,7 +31,7 @@ function displayCategoryColor(category) {
     return category.color || colorForCategoryType(category.type);
 }
 
-function getErrorMessage(err, fallback = 'Error') {
+function getErrorMessage(err, fallback) {
     return err instanceof Error && err.message ? err.message : fallback;
 }
 
@@ -46,6 +47,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
     const { create, update } = useCategoryMutations();
     const { data: categoryTree = [] } = useCategories();
     const toast = useToast();
+    const t = useT();
 
     const roots = categoryTree;
 
@@ -58,9 +60,9 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
             };
             if (isEdit) await update.mutateAsync({ id: category.id, ...payload });
             else await create.mutateAsync(payload);
-            toast(`Category ${isEdit ? 'updated' : 'created'}!`, 'success');
+            toast(t(isEdit ? 'categories.updated' : 'categories.created'), 'success');
             onClose();
-        } catch (err) { toast(getErrorMessage(err), 'error'); }
+        } catch (err) { toast(getErrorMessage(err, t('common.error')), 'error'); }
     };
 
     useEffect(() => {
@@ -68,11 +70,11 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
     }, [buildFormState]);
 
     return (
-        <Modal open={open} onClose={onClose} title={isEdit ? 'Edit Category' : parentCategory ? `New Sub-category under "${parentCategory.name}"` : 'New Category'}>
+        <Modal open={open} onClose={onClose} title={isEdit ? t('categories.editTitle') : parentCategory ? t('categories.newSubUnder', { name: parentCategory.name }) : t('categories.addTitle')}>
             <form onSubmit={handleSubmit} className="pb-4 space-y-6">
                 <HeroInput 
-                    label="Name"
-                    placeholder="Category name" 
+                    label={t('categories.name')}
+                    placeholder={t('categories.namePlaceholder')} 
                     value={form.name} 
                     onChange={e => setForm(f => ({ ...f, name: e.target.value }))} 
                     required 
@@ -80,7 +82,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 />
                 
                 <HeroSelect 
-                    label="Type"
+                    label={t('categories.type')}
                     selectedKeys={[form.type]} 
                     onSelectionChange={keys => setForm(f => {
                         const nextType = Array.from(keys)[0];
@@ -93,14 +95,14 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                     variant="flat"
                     isDisabled={!!parentCategory}
                 >
-                    <SelectItem key="expense" textValue="Expense">Expense</SelectItem>
-                    <SelectItem key="income" textValue="Income">Income</SelectItem>
+                    <SelectItem key="expense" textValue={t('categories.expense')}>{t('categories.expense')}</SelectItem>
+                    <SelectItem key="income" textValue={t('categories.income')}>{t('categories.income')}</SelectItem>
                 </HeroSelect>
 
                 {!parentCategory && !isEdit && (
                     <HeroSelect 
-                        label="Parent Category (Optional)"
-                        placeholder="None (top-level)"
+                        label={t('categories.parent')}
+                        placeholder={t('categories.noParent')}
                         selectedKeys={form.parentId ? [form.parentId] : []}
                         onSelectionChange={keys => setForm(f => ({ ...f, parentId: Array.from(keys)[0] }))}
                         variant="flat"
@@ -110,7 +112,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 )}
 
                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">Icon</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t('categories.icon')}</p>
                     <div className="flex flex-wrap gap-2">
                         {ICONS.map(icon => (
                             <button key={icon} type="button" onClick={() => setForm(f => ({ ...f, icon }))} className={`w-10 h-10 rounded-xl flex items-center justify-center transition-all ${form.icon === icon ? 'bg-primary text-white scale-110 shadow-lg' : 'bg-muted text-muted-foreground hover:bg-neutral-200 dark:hover:bg-neutral-700'}`}>
@@ -121,7 +123,7 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 </div>
 
                 <div className="space-y-2">
-                    <p className="text-sm font-medium text-muted-foreground">Color</p>
+                    <p className="text-sm font-medium text-muted-foreground">{t('categories.color')}</p>
                     <div className="flex flex-wrap gap-2">
                         {COLORS.map(color => (
                             <button
@@ -136,8 +138,8 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
                 </div>
 
                 <div className="flex gap-2 justify-end pt-4 border-t border-border">
-                    <Button variant="light" onClick={onClose}>Cancel</Button>
-                    <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? 'Save' : 'Create'}</Button>
+                    <Button variant="light" onClick={onClose}>{t('common.cancel')}</Button>
+                    <Button color="primary" type="submit" className="font-bold" isLoading={create.isPending || update.isPending}>{isEdit ? t('common.save') : t('common.create')}</Button>
                 </div>
             </form>
         </Modal>
@@ -147,24 +149,25 @@ function CategoryModal({ open, onClose, category, parentCategory }) {
 function ReassignModal({ open, onClose, category, onReassign }) {
     const { data: categoryTree = [] } = useCategories();
     const [newId, setNewId] = useState('none');
+    const t = useT();
     const flatCats = categoryTree.flatMap(c => [c, ...(c.children || [])]).filter(c => c.id !== category?.id);
     
     return (
-        <Modal open={open} onClose={onClose} title="Reassign Transactions" size="sm">
+        <Modal open={open} onClose={onClose} title={t('categories.reassignTitle')} size="sm">
             <div className="p-6 space-y-6">
-                <p className="text-sm text-muted-foreground">"{category?.name}" has linked transactions. Select a new category before deleting:</p>
+                <p className="text-sm text-muted-foreground">{t('categories.reassignDescNamed', { name: category?.name })}</p>
                 <HeroSelect 
-                    label="Reassign to"
+                    label={t('categories.reassignTo')}
                     selectedKeys={[newId]}
                     onSelectionChange={keys => setNewId(Array.from(keys)[0])}
                     variant="flat"
                 >
-                    <SelectItem key="none" textValue="Set to Uncategorized">Set to Uncategorized</SelectItem>
+                    <SelectItem key="none" textValue={t('categories.uncategorized')}>{t('categories.uncategorized')}</SelectItem>
                     {flatCats.map(c => <SelectItem key={c.id} textValue={c.name}>{c.name}</SelectItem>)}
                 </HeroSelect>
                 <div className="flex gap-2 justify-end pt-4">
-                    <Button variant="light" onClick={onClose}>Cancel</Button>
-                    <Button color="danger" onClick={() => onReassign(newId === 'none' ? '' : newId)} className="font-bold">Reassign & Delete</Button>
+                    <Button variant="light" onClick={onClose}>{t('common.cancel')}</Button>
+                    <Button color="danger" onClick={() => onReassign(newId === 'none' ? '' : newId)} className="font-bold">{t('categories.reassignDelete')}</Button>
                 </div>
             </div>
         </Modal>
@@ -178,6 +181,7 @@ export function Categories() {
     const [confirmDel, setConfirmDel] = useState(null);
     const [reassignModal, setReassignModal] = useState(null);
     const toast = useToast();
+    const t = useT();
 
     const { data: categoryTree = [], isLoading } = useCategories();
     const { remove, reassign } = useCategoryMutations();
@@ -187,11 +191,11 @@ export function Categories() {
     const handleDeleteAttempt = async (cat) => {
         try {
             await remove.mutateAsync(cat.id);
-            toast('Deleted', 'success');
+            toast(t('categories.deleted'), 'success');
         } catch (err) {
             const code = err && typeof err === 'object' ? err.code : undefined;
             if (code === 'LINKED_TRANSACTIONS') { setReassignModal(cat); }
-            else { toast(getErrorMessage(err), 'error'); }
+            else { toast(getErrorMessage(err, t('common.error')), 'error'); }
         }
         setConfirmDel(null);
     };
@@ -200,8 +204,8 @@ export function Categories() {
         try {
             await reassign.mutateAsync({ id: reassignModal.id, newCategoryId: newCategoryId || null });
             await remove.mutateAsync(reassignModal.id);
-            toast('Category deleted', 'success');
-        } catch { toast('Error', 'error'); }
+            toast(t('categories.deleted'), 'success');
+        } catch { toast(t('common.error'), 'error'); }
         setReassignModal(null);
     };
 
@@ -210,17 +214,17 @@ export function Categories() {
     return (
         <div className="space-y-6">
             <PageHeader
-                title="Categories"
-                subtitle="How your income and spending are grouped"
+                title={t('categories.title')}
+                subtitle={t('categories.subtitle')}
                 actions={
                     <>
-                        <Tabs selectedKey={filter} onSelectionChange={setFilter} aria-label="Category type" className="bg-card">
-                            <Tab key="all" title="All" />
-                            <Tab key="expense" title="Expense" />
-                            <Tab key="income" title="Income" />
+                        <Tabs selectedKey={filter} onSelectionChange={setFilter} aria-label={t('categories.type')} className="bg-card">
+                            <Tab key="all" title={t('categories.all')} />
+                            <Tab key="expense" title={t('categories.expense')} />
+                            <Tab key="income" title={t('categories.income')} />
                         </Tabs>
                         <Button color="primary" startContent={<PlusIcon className="h-4 w-4" />} onClick={() => setModal({ category: null, parentCategory: null })}>
-                            New category
+                            {t('categories.newCategory')}
                         </Button>
                     </>
                 }
@@ -230,10 +234,10 @@ export function Categories() {
                 <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">{Array(4).fill(0).map((_, i) => <Skeleton key={i} className="h-40 rounded-[22px]" />)}</div>
             ) : filtered.length === 0 ? (
                 <Tile>
-                    <EmptyState icon={TagIcon} title="No categories" description="Add categories to organize your transactions." action={<Button color="primary" onClick={() => setModal({ category: null, parentCategory: null })} startContent={<PlusIcon className="h-4 w-4" />}>Add category</Button>} />
+                    <EmptyState icon={TagIcon} title={t('categories.noCategories')} description={t('categories.noCategoriesDesc')} action={<Button color="primary" onClick={() => setModal({ category: null, parentCategory: null })} startContent={<PlusIcon className="h-4 w-4" />}>{t('categories.addCategory')}</Button>} />
                 </Tile>
             ) : viewMode === 'list' ? (
-                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={t('categories.groupCount', { n: filtered.length })} subtitle={t('categories.groupSub')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <Tile className="!p-0 overflow-hidden">
                         <ul className="divide-y divide-border">
                             {filtered.map(cat => (
@@ -244,19 +248,19 @@ export function Categories() {
                                         </span>
                                         <div className="min-w-0 flex-1">
                                             <p className="truncate font-medium">{cat.name}</p>
-                                            <p className="text-xs text-muted-foreground">{(cat.children || []).length} sub-categor{(cat.children || []).length === 1 ? 'y' : 'ies'}</p>
+                                            <p className="text-xs text-muted-foreground">{t((cat.children || []).length === 1 ? 'categories.subCountOne' : 'categories.subCount', { n: (cat.children || []).length })}</p>
                                         </div>
                                         <span className={`hidden rounded-full px-2.5 py-0.5 text-xs font-medium sm:inline ${cat.type === 'income' ? 'bg-success/10 text-success' : 'bg-destructive/10 text-destructive'}`}>
-                                            {cat.type === 'income' ? 'Income' : 'Expense'}
+                                            {t(cat.type === 'income' ? 'categories.income' : 'categories.expense')}
                                         </span>
                                         <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
-                                            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add sub-category to ${cat.name}`} title="Add sub-category" onClick={() => setModal({ category: null, parentCategory: cat })}>
+                                            <Button isIconOnly size="sm" variant="light" color="primary" aria-label={t('categories.addSubTo', { name: cat.name })} title={t('categories.addSubShort')} onClick={() => setModal({ category: null, parentCategory: cat })}>
                                                 <PlusIcon className="h-4 w-4" />
                                             </Button>
-                                            <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${cat.name}`} title="Edit" onClick={() => setModal({ category: cat, parentCategory: null })}>
+                                            <Button isIconOnly size="sm" variant="light" aria-label={t('wallets.editNamed', { name: cat.name })} title={t('common.edit')} onClick={() => setModal({ category: cat, parentCategory: null })}>
                                                 <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                             </Button>
-                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${cat.name}`} title="Delete" onClick={() => setConfirmDel(cat)}>
+                                            <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('wallets.deleteNamed', { name: cat.name })} title={t('common.delete')} onClick={() => setConfirmDel(cat)}>
                                                 <TrashIcon className="h-4 w-4" />
                                             </Button>
                                         </div>
@@ -268,10 +272,10 @@ export function Categories() {
                                             </span>
                                             <span className="min-w-0 flex-1 truncate text-sm">{sub.name}</span>
                                             <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
-                                                <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${sub.name}`} title="Edit" onClick={() => setModal({ category: sub, parentCategory: null })}>
+                                                <Button isIconOnly size="sm" variant="light" aria-label={t('wallets.editNamed', { name: sub.name })} title={t('common.edit')} onClick={() => setModal({ category: sub, parentCategory: null })}>
                                                     <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                                 </Button>
-                                                <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${sub.name}`} title="Delete" onClick={() => setConfirmDel(sub)}>
+                                                <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('wallets.deleteNamed', { name: sub.name })} title={t('common.delete')} onClick={() => setConfirmDel(sub)}>
                                                     <TrashIcon className="h-4 w-4" />
                                                 </Button>
                                             </div>
@@ -283,7 +287,7 @@ export function Categories() {
                     </Tile>
                 </Panel>
             ) : (
-                <Panel title={`${filtered.length} groups`} subtitle="Sub-categories sit inside their group" actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
+                <Panel title={t('categories.groupCount', { n: filtered.length })} subtitle={t('categories.groupSub')} actions={<ViewToggle value={viewMode} onChange={setViewMode} />}>
                     <div className="stagger grid grid-cols-1 items-start gap-3 xl:grid-cols-2">
                         {filtered.map(cat => (
                             <Tile key={cat.id} className="space-y-4">
@@ -297,18 +301,18 @@ export function Categories() {
                                     <div className="min-w-0 flex-1">
                                         <h3 className="truncate font-medium">{cat.name}</h3>
                                         <p className="text-xs text-muted-foreground">
-                                            <span className={cat.type === 'income' ? 'text-success' : 'text-destructive'}>{cat.type === 'income' ? 'Income' : 'Expense'}</span>
-                                            {' · '}{(cat.children || []).length} sub-categor{(cat.children || []).length === 1 ? 'y' : 'ies'}
+                                            <span className={cat.type === 'income' ? 'text-success' : 'text-destructive'}>{t(cat.type === 'income' ? 'categories.income' : 'categories.expense')}</span>
+                                            {' · '}{t((cat.children || []).length === 1 ? 'categories.subCountOne' : 'categories.subCount', { n: (cat.children || []).length })}
                                         </p>
                                     </div>
                                     <div className={`flex shrink-0 gap-0.5 ${reveal}`}>
-                                        <Button isIconOnly size="sm" variant="light" color="primary" aria-label={`Add sub-category to ${cat.name}`} title="Add sub-category" onClick={() => setModal({ category: null, parentCategory: cat })}>
+                                        <Button isIconOnly size="sm" variant="light" color="primary" aria-label={t('categories.addSubTo', { name: cat.name })} title={t('categories.addSubShort')} onClick={() => setModal({ category: null, parentCategory: cat })}>
                                             <PlusIcon className="h-4 w-4" />
                                         </Button>
-                                        <Button isIconOnly size="sm" variant="light" aria-label={`Edit ${cat.name}`} title="Edit" onClick={() => setModal({ category: cat, parentCategory: null })}>
+                                        <Button isIconOnly size="sm" variant="light" aria-label={t('wallets.editNamed', { name: cat.name })} title={t('common.edit')} onClick={() => setModal({ category: cat, parentCategory: null })}>
                                             <PencilIcon className="h-4 w-4 text-muted-foreground" />
                                         </Button>
-                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={`Delete ${cat.name}`} title="Delete" onClick={() => setConfirmDel(cat)}>
+                                        <Button isIconOnly size="sm" variant="light" color="danger" aria-label={t('wallets.deleteNamed', { name: cat.name })} title={t('common.delete')} onClick={() => setConfirmDel(cat)}>
                                             <TrashIcon className="h-4 w-4" />
                                         </Button>
                                     </div>
@@ -326,10 +330,10 @@ export function Categories() {
                                                 </span>
                                                 <span className="min-w-0 flex-1 truncate text-sm">{sub.name}</span>
                                                 <div className={`flex shrink-0 ${reveal}`}>
-                                                    <Button isIconOnly size="sm" variant="light" className="h-7 w-7" aria-label={`Edit ${sub.name}`} title="Edit" onClick={() => setModal({ category: sub, parentCategory: null })}>
+                                                    <Button isIconOnly size="sm" variant="light" className="h-7 w-7" aria-label={t('wallets.editNamed', { name: sub.name })} title={t('common.edit')} onClick={() => setModal({ category: sub, parentCategory: null })}>
                                                         <PencilIcon className="h-3.5 w-3.5 text-muted-foreground" />
                                                     </Button>
-                                                    <Button isIconOnly size="sm" variant="light" color="danger" className="h-7 w-7" aria-label={`Delete ${sub.name}`} title="Delete" onClick={() => setConfirmDel(sub)}>
+                                                    <Button isIconOnly size="sm" variant="light" color="danger" className="h-7 w-7" aria-label={t('wallets.deleteNamed', { name: sub.name })} title={t('common.delete')} onClick={() => setConfirmDel(sub)}>
                                                         <TrashIcon className="h-3.5 w-3.5" />
                                                     </Button>
                                                 </div>
@@ -344,7 +348,7 @@ export function Categories() {
             )}
 
             {modal !== null && <CategoryModal open onClose={() => setModal(null)} category={modal.category} parentCategory={modal.parentCategory} />}
-            <ConfirmModal open={!!confirmDel} title={`Delete "${confirmDel?.name}"?`} description="If transactions use this category, you'll be prompted to reassign them." onConfirm={() => handleDeleteAttempt(confirmDel)} onCancel={() => setConfirmDel(null)} />
+            <ConfirmModal open={!!confirmDel} title={t('categories.deleteNamed', { name: confirmDel?.name })} description={t('categories.deleteDesc')} onConfirm={() => handleDeleteAttempt(confirmDel)} onCancel={() => setConfirmDel(null)} />
             {reassignModal && <ReassignModal key={reassignModal.id} open category={reassignModal} onClose={() => setReassignModal(null)} onReassign={handleReassign} />}
         </div>
     );
