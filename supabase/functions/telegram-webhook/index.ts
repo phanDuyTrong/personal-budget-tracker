@@ -3500,8 +3500,8 @@ async function handleBudgetInsights(
   }
 
   const { data: expenseRows, error: txError } = await supabase
-    .from("transactions")
-    .select("amount,category_id")
+    .from("transactions_net")
+    .select("amount:net_amount,category_id")
     .eq("user_id", link.user_id)
     .eq("type", "expense")
     .gte("date", range.start)
@@ -4134,9 +4134,9 @@ async function handleFinancialReport(
     context.categories.map((category: any) => [category.id, category]),
   );
   const { data: rows, error } = await supabase
-    .from("transactions")
+    .from("transactions_net")
     .select(
-      "id,type,amount,date,description,wallet_id,category_id,contact_id,wallet:wallets!wallet_id(id,name),category:categories(id,name,parent_id),contact:contacts(id,name)",
+      "id,type,amount:net_amount,date,description,wallet_id,category_id,contact_id,wallet:wallets!wallet_id(id,name),category:categories(id,name,parent_id),contact:contacts(id,name)",
     )
     .eq("user_id", link.user_id)
     .gte("date", range.start)

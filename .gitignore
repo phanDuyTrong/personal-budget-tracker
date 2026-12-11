@@ -31,3 +31,7 @@ api/dist
 *.njsproj
 *.sln
 *.sw?
+
+# Local tool caches
+.tmp-npm-cache/
+supabase/.temp/
