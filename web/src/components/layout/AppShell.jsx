@@ -158,7 +158,7 @@ export function AppShell() {
             </aside>
 
             {/* Mobile header */}
-            <header className="md:hidden fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between bg-background/85 px-4 backdrop-blur-md">
+            <header className="md:hidden fixed inset-x-0 top-0 z-50 flex h-14 items-center justify-between bg-background/85 pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] backdrop-blur-md">
                 <div className="flex items-center gap-2">
                     <div className="flex h-8 w-8 items-center justify-center rounded-full bg-foreground">
                         <span className="h-2 w-2 rounded-full bg-primary" />
@@ -197,7 +197,7 @@ export function AppShell() {
 
             {/* Mobile tab bar */}
             <nav
-                className="md:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] backdrop-blur-md"
+                className="md:hidden fixed inset-x-0 bottom-0 z-50 border-t border-border bg-background/90 pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] backdrop-blur-md"
                 aria-label={t('shell.quickNav')}
             >
                 <div className="grid h-16 grid-cols-5 items-center">
