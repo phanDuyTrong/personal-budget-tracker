@@ -185,8 +185,8 @@ export async function buildWeeklyAlert(
       .select("id,name,parent_id")
       .eq("user_id", userId),
     supabase
-      .from("transactions")
-      .select("amount,category_id")
+      .from("transactions_net")
+      .select("amount:net_amount,category_id")
       .eq("user_id", userId)
       .eq("type", "expense")
       .gte("date", monthStart)

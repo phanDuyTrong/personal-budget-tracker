@@ -58,6 +58,40 @@ node scripts/test-rls.mjs
 
 The script signs in as user B, creates a wallet, signs in as user A, and verifies user A cannot read user B's wallet.
 
+## Settlement (linked transaction) backfill
+
+Expense/reimbursement pairs (lending money, fronting a bill, gold trading via
+a contact) are linked via `transactions.linked_transaction_id` so spending
+reports can net them out instead of double-counting the pass-through cash
+flow. To find historical pairs that were never linked:
+
+```bash
+SUPABASE_URL="https://your-project-ref.supabase.co" \
+SUPABASE_SERVICE_ROLE_KEY="your-service-role-key" \
+node scripts/find-settlement-candidates.mjs
+```
+
+This only prints candidate pairs (opposite type, within 30 days, amount
+within 25% - ranked best-match-first by date/amount closeness and whether
+both sides share a contact, but a shared contact is not required since the
+expense side is often paid to a vendor while the income side comes back from
+individual people) - it never links anything automatically. Shows the top 50
+by default; add `--all` to see every candidate or `--limit N` to change the
+count. Review the printed pairs, then confirm the real ones:
+
+```bash
+SUPABASE_URL="..." SUPABASE_SERVICE_ROLE_KEY="..." \
+node scripts/find-settlement-candidates.mjs --apply <incomeId>:<expenseId>,<incomeId>:<expenseId>
+```
+
+To check the effect on a given month's reported spend (raw vs. net, by
+category):
+
+```bash
+SUPABASE_URL="..." SUPABASE_SERVICE_ROLE_KEY="..." \
+node scripts/find-settlement-candidates.mjs --verify 2026 6
+```
+
 ## Telegram bot setup
 
 The Telegram bot runs as Supabase Edge Functions and writes directly to the existing Supabase tables after a user links their Telegram account in Settings.
