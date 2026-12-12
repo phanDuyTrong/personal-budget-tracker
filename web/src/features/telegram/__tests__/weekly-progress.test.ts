@@ -63,4 +63,19 @@ describe("summarizeBudgetProgress", () => {
     expect(p.status).toBe("ok");
     expect(p.perDay).toBe(Math.floor(4_000_000 / 31));
   });
+
+  it("counts a yearly budget at a twelfth in the total", () => {
+    const p = summarizeBudgetProgress({
+      budgets: [{ amount: 50_000, category_id: "grab", is_yearly: true }],
+      categories,
+      expenseRows: [
+        { amount: 459_000, category_id: "grab", date: "2026-12-05" },
+        { amount: 120_000, category_id: "grab", date: "2026-03-01" },
+      ],
+      today: "2026-12-12",
+    });
+    expect(p.totalLimit).toBe(50_000);
+    expect(p.budgetSpent).toBe(48_250);
+    expect(p.monthSpent).toBe(459_000);
+  });
 });

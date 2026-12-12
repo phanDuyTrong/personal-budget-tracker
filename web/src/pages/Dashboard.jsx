@@ -77,8 +77,8 @@ function BudgetHealthModal({
         const rows = [...(budgetHealth || [])];
         rows.sort((left, right) => {
             if (sortMode === 'spent-asc') return Number(left.spent || 0) - Number(right.spent || 0);
-            if (sortMode === 'budget-asc') return Number(left.amount || 0) - Number(right.amount || 0);
-            if (sortMode === 'budget-desc') return Number(right.amount || 0) - Number(left.amount || 0);
+            if (sortMode === 'budget-asc') return Number(left.limit || 0) - Number(right.limit || 0);
+            if (sortMode === 'budget-desc') return Number(right.limit || 0) - Number(left.limit || 0);
             return Number(right.spent || 0) - Number(left.spent || 0);
         });
         return rows;
@@ -210,7 +210,7 @@ function BudgetHealthModal({
                                                 <div className="min-w-0 flex-1">
                                                     <p className="truncate font-medium text-foreground">{budget.category?.name || t('common.unknown')}</p>
                                                     <p className="truncate text-xs tabular-nums text-muted-foreground">
-                                                        <span className="font-medium text-foreground">{formatAmount(budget.spent)}</span> / {formatAmount(budget.amount)}
+                                                        <span className="font-medium text-foreground">{formatAmount(budget.spent)}</span> / {formatAmount(budget.limit)}{budget.is_yearly ? ` · ${t('budgets.yearlyShort')}` : ''}
                                                     </p>
                                                 </div>
                                             </div>
@@ -242,7 +242,7 @@ function BudgetHealthModal({
                                 </h3>
                                 <p className="text-sm text-muted-foreground">
                                     {selectedBudget
-                                        ? t('dashboard.spentOf', { spent: formatAmount(selectedBudget.spent), total: formatAmount(selectedBudget.amount) })
+                                        ? t('dashboard.spentOf', { spent: formatAmount(selectedBudget.spent), total: formatAmount(selectedBudget.limit) })
                                         : t('dashboard.chooseBudget')}
                                 </p>
                             </div>
@@ -707,7 +707,7 @@ export function Dashboard() {
                                             <span className="min-w-0">
                                                 <span className="block truncate text-sm font-medium">{b.category?.name || t('common.unknown')}</span>
                                                 <span className="block truncate text-xs tabular-nums text-muted-foreground">
-                                                    <span className="text-foreground">{fmtMasked(b.spent)}</span> / {fmtMasked(b.amount)}
+                                                    <span className="text-foreground">{fmtMasked(b.spent)}</span> / {fmtMasked(b.limit)}{b.is_yearly ? ` · ${t('budgets.yearlyShort')}` : ''}
                                                 </span>
                                             </span>
                                         </button>

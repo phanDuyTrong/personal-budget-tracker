@@ -27,7 +27,7 @@ function getErrorMessage(err, fallback) {
 }
 
 function BudgetModal({ open, onClose, budget }) {
-    const buildFormState = React.useCallback(() => budget ? { categoryId: budget.category_id || budget.categoryId, amount: Number(budget.amount), period: budget.period, rollover: budget.rollover, startDate: format(new Date(budget.start_date || budget.startDate), 'yyyy-MM-dd') } : { categoryId: '', amount: '', period: 'monthly', rollover: false, startDate: format(startOfMonth(new Date()), 'yyyy-MM-dd') }, [budget]);
+    const buildFormState = React.useCallback(() => budget ? { categoryId: budget.category_id || budget.categoryId, amount: Number(budget.amount), period: budget.period, isYearly: !!budget.is_yearly, startDate: format(new Date(budget.start_date || budget.startDate), 'yyyy-MM-dd') } : { categoryId: '', amount: '', period: 'monthly', isYearly: false, startDate: format(startOfMonth(new Date()), 'yyyy-MM-dd') }, [budget]);
     const [form, setForm] = useState(buildFormState);
     const { create, update } = useBudgetMutations();
     const { data: categoryTree = [] } = useCategories();
@@ -97,10 +97,21 @@ function BudgetModal({ open, onClose, budget }) {
                     <CustomDatePicker value={form.startDate} onChange={(val) => handleFormChange('startDate', val)} />
                 </Field>
 
-                <label htmlFor="rollover" className="flex min-h-11 cursor-pointer items-center gap-3 rounded-xl bg-muted px-3.5 text-sm">
-                    <input type="checkbox" id="rollover" checked={form.rollover} onChange={e => handleFormChange('rollover', e.target.checked)} className="h-4 w-4 accent-[var(--primary)]" />
-                    {t('budgets.rolloverLabel')}
-                </label>
+                <button
+                    type="button"
+                    role="switch"
+                    aria-checked={form.isYearly}
+                    onClick={() => handleFormChange('isYearly', !form.isYearly)}
+                    className="flex min-h-11 w-full items-center gap-3 rounded-xl bg-muted px-3.5 py-2.5 text-left text-sm"
+                >
+                    <span className="min-w-0 flex-1">
+                        <span className="block font-medium">{t('budgets.yearlyLabel')}</span>
+                        <span className="block text-xs text-muted-foreground">{t('budgets.yearlyHint')}</span>
+                    </span>
+                    <span aria-hidden="true" className={`relative h-6 w-10 shrink-0 rounded-full transition-colors ${form.isYearly ? 'bg-primary' : 'bg-border'}`}>
+                        <span className={`absolute top-0.5 h-5 w-5 rounded-full bg-background shadow transition-transform ${form.isYearly ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+                    </span>
+                </button>
 
                 <div className="flex gap-2 justify-end pt-4 border-t border-border">
                     <Button variant="light" onClick={onClose}>{t('common.cancel')}</Button>
@@ -144,8 +155,9 @@ export function Budgets() {
     }, [budgets, budgetOrder]);
 
     const budgetSummary = useMemo(() => {
-        const totalBudget = sortedBudgets.reduce((sum, budget) => sum + Number(budget.amount || 0), 0);
-        const totalSpent = sortedBudgets.reduce((sum, budget) => sum + Number(budget.spent || 0), 0);
+        // Yearly budgets count as amount vs year-to-date spend / 12 in the month total.
+        const totalBudget = sortedBudgets.reduce((sum, budget) => sum + Number(budget.totalLimit || 0), 0);
+        const totalSpent = sortedBudgets.reduce((sum, budget) => sum + Number(budget.totalSpent || 0), 0);
         // Negative means the month is over budget; show it instead of clamping to 0.
         const totalRemaining = totalBudget - totalSpent;
         const totalPct = totalBudget > 0 ? Math.round((totalSpent / totalBudget) * 100) : 0;
@@ -188,10 +200,10 @@ export function Budgets() {
     };
 
     const statusOf = (b) => {
-        const pct = Number(b.amount) > 0 ? Math.round((Number(b.spent) / Number(b.amount)) * 100) : 0;
+        const pct = Math.round(Number(b.percentage || 0));
         const tone = pct >= 100 ? 'danger' : pct >= 80 ? 'warning' : 'success';
         const text = pct >= 100 ? 'text-destructive' : pct >= 80 ? 'text-warning' : 'text-foreground';
-        return { pct, tone, text, left: Number(b.amount) - Number(b.spent) };
+        return { pct, tone, text, left: Number(b.limit) - Number(b.spent) };
     };
     const overTone = budgetSummary.totalPct >= 100 ? 'danger' : budgetSummary.totalPct >= 80 ? 'warning' : 'success';
 
@@ -302,7 +314,7 @@ export function Budgets() {
                                                                     </span>
                                                                     <div className="min-w-0">
                                                                         <h3 className="truncate font-medium leading-tight">{b.category?.name}</h3>
-                                                                        <p className="text-xs text-muted-foreground">{t(`budgets.periods.${b.period}`)}{b.rollover ? ` · ${t('budgets.rolloverShort')}` : ''}</p>
+                                                                        <p className="text-xs text-muted-foreground">{t(`budgets.periods.${b.period}`)}{b.is_yearly ? ` · ${t('budgets.yearlyShort')}` : ''}</p>
                                                                     </div>
                                                                 </div>
                                                                 {actions(b)}
@@ -313,7 +325,7 @@ export function Budgets() {
                                                                 </RingProgress>
                                                                 <div className="min-w-0">
                                                                     <p className={`truncate text-2xl font-semibold tabular-nums tracking-tight ${st.text}`}>{fmt(b.spent)}</p>
-                                                                    <p className="text-xs text-muted-foreground">{t('budgets.ofAmount', { amount: fmt(Number(b.amount)) })}</p>
+                                                                    <p className="text-xs text-muted-foreground">{t('budgets.ofAmount', { amount: fmt(Number(b.limit)) })}</p>
                                                                     <p className={`mt-1 text-xs font-medium ${st.left < 0 ? 'text-destructive' : 'text-success'}`}>
                                                                         {st.left < 0 ? t('budgets.overAmount', { amount: fmt(Math.abs(st.left)) }) : t('dashboard.amountLeft', { amount: fmt(st.left) })}
                                                                     </p>
@@ -341,7 +353,7 @@ export function Budgets() {
                                     <li key={b.id} className="group flex items-center gap-3 px-4 py-3 transition-colors hover:bg-muted/40 sm:gap-4 sm:px-5">
                                         <div className="min-w-0 flex-1 sm:w-48 sm:flex-none">
                                             <p className="truncate font-medium">{b.category?.name}</p>
-                                            <p className="text-xs text-muted-foreground">{t(`budgets.periods.${b.period}`)}{b.rollover ? ` · ${t('budgets.rolloverShort')}` : ''}</p>
+                                            <p className="text-xs text-muted-foreground">{t(`budgets.periods.${b.period}`)}{b.is_yearly ? ` · ${t('budgets.yearlyShort')}` : ''}</p>
                                         </div>
                                         <div className="hidden min-w-0 flex-1 items-center gap-3 sm:flex">
                                             <Progress value={Math.min(st.pct, 100)} color={st.tone} size="sm" className="flex-1" aria-label={t('budgets.usedNamed', { name: b.category?.name })} />
@@ -349,7 +361,7 @@ export function Budgets() {
                                         </div>
                                         <div className="shrink-0 text-right">
                                             <p className={`text-sm font-semibold tabular-nums ${st.text}`}>{fmt(b.spent)}</p>
-                                            <p className="text-xs tabular-nums text-muted-foreground">{t('budgets.ofAmount', { amount: fmt(Number(b.amount)) })}</p>
+                                            <p className="text-xs tabular-nums text-muted-foreground">{t('budgets.ofAmount', { amount: fmt(Number(b.limit)) })}</p>
                                         </div>
                                         {actions(b)}
                                     </li>

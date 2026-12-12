@@ -1,3 +1,6 @@
+import { budgetFigures } from "./budget-period.ts";
+import { fetchAllRows } from "./fetch-all.ts";
+
 type SupabaseLikeClient = {
   from: (table: string) => any;
 };
@@ -166,7 +169,7 @@ export function summarizeBudgetProgress({
   expenseRows,
   today,
 }: {
-  budgets: Array<{ amount: number | string; category_id: string }>;
+  budgets: Array<{ amount: number | string; category_id: string; is_yearly?: boolean | null }>;
   categories: Array<{ id: string; name: string; parent_id?: string | null }>;
   expenseRows: Array<{ amount: number | string; category_id: string | null; date: string }>;
   today: string;
@@ -174,6 +177,7 @@ export function summarizeBudgetProgress({
   const monthStart = startOfMonth(today);
   const weekStart = addDays(today, -6);
   const monthRows = expenseRows.filter((tx) => tx.date >= monthStart && tx.date <= today);
+  const yearRows = expenseRows.filter((tx) => tx.date >= `${today.slice(0, 4)}-01-01` && tx.date <= today);
   const sum = (rows: Array<{ amount: number | string }>) =>
     rows.reduce((total, tx) => total + Number(tx.amount || 0), 0);
 
@@ -183,8 +187,15 @@ export function summarizeBudgetProgress({
   let budgetSpent = 0;
   budgets.forEach((budget) => {
     const ids = collectCategoryIds(categories, budget.category_id);
-    totalLimit += Number(budget.amount || 0);
-    budgetSpent += sum(monthRows.filter((tx) => tx.category_id && ids.includes(tx.category_id)));
+    const inBudget = (tx: { category_id: string | null }) => !!tx.category_id && ids.includes(tx.category_id);
+    const figures = budgetFigures({
+      amount: budget.amount,
+      isYearly: budget.is_yearly,
+      monthSpent: sum(monthRows.filter(inBudget)),
+      ytdSpent: sum(yearRows.filter(inBudget)),
+    });
+    totalLimit += figures.totalLimit;
+    budgetSpent += figures.totalSpent;
   });
 
   const day = Number(today.slice(8, 10));
@@ -264,7 +275,8 @@ export async function buildWeeklyAlert(
     Number(preferences.inactivityDays || 7),
   );
   const weekStart = addDays(today, -6);
-  const expenseFrom = weekStart < monthStart ? weekStart : monthStart;
+  const yearStart = `${today.slice(0, 4)}-01-01`;
+  const expenseFrom = weekStart < yearStart ? weekStart : yearStart;
 
   const [
     { data: budgets, error: budgetError },
@@ -275,19 +287,21 @@ export async function buildWeeklyAlert(
   ] = await Promise.all([
     supabase
       .from("budgets")
-      .select("id,amount,category_id,category:categories(id,name,parent_id)")
+      .select("id,amount,is_yearly,category_id,category:categories(id,name,parent_id)")
       .eq("user_id", userId),
     supabase
       .from("categories")
       .select("id,name,parent_id")
       .eq("user_id", userId),
-    supabase
-      .from("transactions_net")
-      .select("amount:net_amount,category_id,date")
-      .eq("user_id", userId)
-      .eq("type", "expense")
-      .gte("date", expenseFrom)
-      .lte("date", today),
+    fetchAllRows(() =>
+      supabase
+        .from("transactions_net")
+        .select("amount:net_amount,category_id,date")
+        .eq("user_id", userId)
+        .eq("type", "expense")
+        .gte("date", expenseFrom)
+        .lte("date", today)
+    ).then((data) => ({ data, error: null })),
     supabase
       .from("goals")
       .select("id,name,target_amount,current_amount,deadline,status")
@@ -311,16 +325,20 @@ export async function buildWeeklyAlert(
     ? (budgets || [])
       .map((budget: any) => {
         const categoryIds = collectCategoryIds(categories || [], budget.category_id);
-        const spent = (expenseRows || [])
-          .filter((tx: any) => tx.date >= monthStart && categoryIds.includes(tx.category_id))
+        const spentFrom = (from: string) => (expenseRows || [])
+          .filter((tx: any) => tx.date >= from && categoryIds.includes(tx.category_id))
           .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0);
-        const limit = Number(budget.amount || 0);
-        const ratio = limit > 0 ? spent / limit : 0;
+        const { limit, spent, percentage } = budgetFigures({
+          amount: budget.amount,
+          isYearly: budget.is_yearly,
+          monthSpent: spentFrom(monthStart),
+          ytdSpent: spentFrom(yearStart),
+        });
         return {
-          name: budget.category?.name || "Khác",
+          name: `${budget.category?.name || "Khác"}${budget.is_yearly ? " (năm)" : ""}`,
           spent,
           limit,
-          ratio,
+          ratio: percentage / 100,
         };
       })
       .filter((row: any) => row.ratio >= 0.8)

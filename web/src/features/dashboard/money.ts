@@ -43,7 +43,13 @@ export function calculateDashboardKPIs({
     };
 }
 
-export type BudgetHealthRow = { amount?: number | string | null; spent?: number | string | null };
+export type BudgetHealthRow = {
+    amount?: number | string | null;
+    spent?: number | string | null;
+    // Contribution to the monthly total (differs from amount/spent for yearly budgets).
+    totalLimit?: number | null;
+    totalSpent?: number | null;
+};
 
 // Overall progress across every budget in the selected month. `month` is
 // 0-based (as in Dashboard state); `today` gives the current year/month/day
@@ -54,8 +60,8 @@ export function summarizeOverallBudget(
     month: number,
     today: { year: number; month: number; day: number },
 ) {
-    const totalBudget = rows.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
-    const totalSpent = rows.reduce((sum, row) => sum + (Number(row.spent) || 0), 0);
+    const totalBudget = rows.reduce((sum, row) => sum + (Number(row.totalLimit ?? row.amount) || 0), 0);
+    const totalSpent = rows.reduce((sum, row) => sum + (Number(row.totalSpent ?? row.spent) || 0), 0);
     const percentage = totalBudget > 0 ? (totalSpent / totalBudget) * 100 : 0;
 
     const daysInMonth = new Date(year, month + 1, 0).getDate();
