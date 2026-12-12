@@ -93,6 +93,7 @@ export type Budget = {
     amount: number;
     period: string;
     rollover: boolean | null;
+    is_yearly: boolean;
     start_date: string;
     created_at: string | null;
     updated_at: string | null;
@@ -139,7 +140,7 @@ export type Database = {
             trips: TableDefinition<Trip, Omit<Trip, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Trip, 'id' | 'created_at' | 'updated_at' | 'destination'>>, Partial<Trip>>;
             transactions: TableDefinition<Transaction, Omit<Transaction, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Transaction, 'id' | 'created_at' | 'updated_at' | 'wallet_id' | 'to_wallet_id' | 'category_id' | 'contact_id' | 'trip_id' | 'description' | 'recurrence_rule' | 'is_recurring' | 'is_reviewed' | 'is_debt' | 'linked_transaction_id'>>, Partial<Transaction>>;
             transaction_splits: TableDefinition<TransactionSplit, Omit<TransactionSplit, 'id' | 'created_at'> & Partial<Pick<TransactionSplit, 'id' | 'created_at' | 'category_id' | 'note'>>, Partial<TransactionSplit>>;
-            budgets: TableDefinition<Budget, Omit<Budget, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Budget, 'id' | 'created_at' | 'updated_at' | 'rollover'>>, Partial<Budget>>;
+            budgets: TableDefinition<Budget, Omit<Budget, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Budget, 'id' | 'created_at' | 'updated_at' | 'rollover' | 'is_yearly'>>, Partial<Budget>>;
             goals: TableDefinition<Goal, Omit<Goal, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<Goal, 'id' | 'created_at' | 'updated_at' | 'wallet_id' | 'deadline' | 'current_amount' | 'status'>>, Partial<Goal>>;
             app_data: TableDefinition<AppData, Omit<AppData, 'id' | 'created_at' | 'updated_at'> & Partial<Pick<AppData, 'id' | 'created_at' | 'updated_at' | 'user_id'>>, Partial<AppData>>;
         };
