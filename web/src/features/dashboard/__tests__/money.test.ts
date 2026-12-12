@@ -77,3 +77,14 @@ describe('summarizeOverallBudget', () => {
         expect(summary.isOver).toBe(false);
     });
 });
+
+describe('summarizeOverallBudget with yearly budgets', () => {
+    it('counts yearly budgets at a twelfth', () => {
+        const result = summarizeOverallBudget(
+            [{ amount: 50000, spent: 459000, totalLimit: 50000, totalSpent: 38250 }, { totalLimit: 100000, totalSpent: 20000 }],
+            2026, 11, { year: 2026, month: 12, day: 12 },
+        );
+        expect(result.totalBudget).toBe(150000);
+        expect(result.totalSpent).toBe(58250);
+    });
+});

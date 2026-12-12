@@ -6,6 +6,7 @@ import { calculateDashboardKPIs } from './money';
 import { enrichGoal } from '@/features/goals/money';
 import { getDashboardDateRange, getDayOfMonth, getMonthRange, getPreviousMonthRange, getShiftedMonthRange, monthLabel, toISODate } from '@/lib/date';
 import { fetchAllTransactions } from '@/lib/transactionsFetch';
+import { budgetFigures, yearToDateRange } from '@/features/budgets/period';
 
 // ── Dashboard ─────────────────────────────────────────────────────
 export const useDashboardKPIs = (params: Record<string, any> = {}) => useQuery({
@@ -127,15 +128,23 @@ export const useBudgetHealth = (params: Record<string, any> = {}) => useQuery({
             ];
         }
         const { from, to } = getDashboardDateRange(params);
+        const { from: startOfYear } = yearToDateRange(Number(to.slice(0, 4)), Number(to.slice(5, 7)));
         const { data: budgets } = await supabase.from('budgets').select('*, category:categories(id,name,icon,color)');
         return Promise.all((budgets || []).map(async (b) => {
             const txs = await fetchAllTransactions(
-                'amount:net_amount',
-                (query) => query.eq('category_id', b.category_id).eq('type', 'expense').gte('date', from).lte('date', to),
+                'amount:net_amount,date',
+                (query) => query.eq('category_id', b.category_id).eq('type', 'expense').gte('date', startOfYear < from ? startOfYear : from).lte('date', to),
                 'transactions_net',
             );
-            const spent = (txs || []).reduce((s, t) => s + Number(t.amount), 0), percentage = Number(b.amount) > 0 ? Math.round((spent / Number(b.amount)) * 100) : 0;
-            return { ...b, spent, percentage, status: percentage < 80 ? 'ok' : percentage < 100 ? 'warning' : 'over' };
+            const sum = (rows) => rows.reduce((s, t) => s + Number(t.amount), 0);
+            const figures = budgetFigures({
+                amount: b.amount,
+                isYearly: b.is_yearly,
+                monthSpent: sum((txs || []).filter((t) => t.date >= from)),
+                ytdSpent: sum((txs || []).filter((t) => t.date >= startOfYear)),
+            });
+            const percentage = Math.round(figures.percentage);
+            return { ...b, ...figures, percentage, status: percentage < 80 ? 'ok' : percentage < 100 ? 'warning' : 'over' };
         }));
     },
 });
