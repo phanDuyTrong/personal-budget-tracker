@@ -60,7 +60,7 @@ purchase, while still adding up to the real yearly spend.
 - `summarizeOverallBudget` uses `totalLimit`/`totalSpent` (+ one yearly case in
   `money.test.ts`). The transaction form's budget hint gets its own YTD query.
 - i18n: switch label + "Theo năm" in vi and en; delete the dead `rolloverLabel`/`rolloverShort`.
-- Migration `20261212000000_add_budget_is_yearly.sql`. Deploy order: migration, edge
+- Migration `20261212060830_add_budget_is_yearly.sql`. Deploy order: migration, edge
   functions (`telegram-webhook`, `telegram-weekly-alerts`), then web.
 - After deploy and with the owner's OK, turn the switch on for "Tool công việc" and check
   the Dashboard and a dry-run check-in.

@@ -32,7 +32,7 @@
 ### Task 1: Migration + helpers
 
 **Files:**
-- Create: `supabase/migrations/20261212000000_add_budget_is_yearly.sql` (`alter table public.budgets add column if not exists is_yearly boolean not null default false;`)
+- Create: `supabase/migrations/20261212060830_add_budget_is_yearly.sql` (`alter table public.budgets add column if not exists is_yearly boolean not null default false;`)
 - Create: `web/src/features/budgets/period.ts`, `supabase/functions/_shared/budget-period.ts` (same body, each with a comment naming the other)
 - Modify: `web/src/types/db.ts` (Budget gets `is_yearly: boolean`; Insert type: optional)
 - Test: `web/src/features/budgets/__tests__/period.test.ts`
