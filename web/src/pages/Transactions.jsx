@@ -261,9 +261,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
     form.type === "expense" && !!form.categoryId && !activeBudget;
   const activeBudgetPercent = useMemo(() => {
     if (!activeBudget) return 0;
-    const amount = Number(activeBudget.amount || 0);
-    const spent = Number(activeBudget.spent || 0);
-    return amount > 0 ? Math.round((spent / amount) * 100) : 0;
+    return Math.round(Number(activeBudget.percentage || 0));
   }, [activeBudget]);
   const linkedGoals = useMemo(
     () =>
@@ -450,7 +448,7 @@ export function TransactionModal({ open, onClose, transaction, onDelete }) {
                 {t("tx.budgetNamed", { name: activeBudget.category?.name || t("common.category") })}
               </span>
               <span className="tabular-nums text-muted-foreground">
-                {Number(activeBudget.spent || 0).toLocaleString()} / {Number(activeBudget.amount || 0).toLocaleString()} {sym} · {activeBudgetPercent}%
+                {Number(activeBudget.spent || 0).toLocaleString()} / {Number(activeBudget.limit || 0).toLocaleString()} {sym} · {activeBudgetPercent}%
               </span>
             </div>
             <Progress value={Math.min(activeBudgetPercent, 100)} color={budgetTone} size="sm" className="mt-2" aria-label={t("dashboard.budgetUsed")} />
