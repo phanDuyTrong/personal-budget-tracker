@@ -1,4 +1,5 @@
 import { budgetFigures } from "./budget-period.ts";
+import { fetchAllRows } from "./fetch-all.ts";
 
 type SupabaseLikeClient = {
   from: (table: string) => any;
@@ -292,13 +293,15 @@ export async function buildWeeklyAlert(
       .from("categories")
       .select("id,name,parent_id")
       .eq("user_id", userId),
-    supabase
-      .from("transactions_net")
-      .select("amount:net_amount,category_id,date")
-      .eq("user_id", userId)
-      .eq("type", "expense")
-      .gte("date", expenseFrom)
-      .lte("date", today),
+    fetchAllRows(() =>
+      supabase
+        .from("transactions_net")
+        .select("amount:net_amount,category_id,date")
+        .eq("user_id", userId)
+        .eq("type", "expense")
+        .gte("date", expenseFrom)
+        .lte("date", today)
+    ).then((data) => ({ data, error: null })),
     supabase
       .from("goals")
       .select("id,name,target_amount,current_amount,deadline,status")

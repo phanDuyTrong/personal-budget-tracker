@@ -122,9 +122,9 @@ export const useBudgetHealth = (params: Record<string, any> = {}) => useQuery({
     queryFn: async () => {
         if (useDevMockData) {
             return [
-                { id: 'b1', amount: 500, spent: 450, percentage: 90, status: 'warning', category: { name: 'Food', icon: 'ShoppingCartIcon', color: '#f59e0b' } },
-                { id: 'b2', amount: 300, spent: 150, percentage: 50, status: 'ok', category: { name: 'Transport', icon: 'TruckIcon', color: '#3b82f6' } },
-                { id: 'b3', amount: 200, spent: 210, percentage: 105, status: 'over', category: { name: 'Entertainment', icon: 'FilmIcon', color: '#ec4899' } }
+                { id: 'b1', amount: 500, limit: 500, spent: 450, percentage: 90, status: 'warning', category: { name: 'Food', icon: 'ShoppingCartIcon', color: '#f59e0b' } },
+                { id: 'b2', amount: 300, limit: 300, spent: 150, percentage: 50, status: 'ok', category: { name: 'Transport', icon: 'TruckIcon', color: '#3b82f6' } },
+                { id: 'b3', amount: 200, limit: 200, spent: 210, percentage: 105, status: 'over', category: { name: 'Entertainment', icon: 'FilmIcon', color: '#ec4899' } }
             ];
         }
         const { from, to } = getDashboardDateRange(params);

@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse } from "../_shared/cors.ts";
 import { budgetFigures } from "../_shared/budget-period.ts";
+import { fetchAllRows } from "../_shared/fetch-all.ts";
 import {
   flattenTelegramItems,
   findExplicitTripMatch,
@@ -3502,14 +3503,15 @@ async function handleBudgetInsights(
 
   // Yearly budgets compare against this year's spend up to range.end.
   const yearStart = `${range.end.slice(0, 4)}-01-01`;
-  const { data: expenseRows, error: txError } = await supabase
-    .from("transactions_net")
-    .select("amount:net_amount,category_id,date")
-    .eq("user_id", link.user_id)
-    .eq("type", "expense")
-    .gte("date", yearStart < range.start ? yearStart : range.start)
-    .lte("date", range.end);
-  if (txError) throw txError;
+  const expenseRows = await fetchAllRows(() =>
+    supabase
+      .from("transactions_net")
+      .select("amount:net_amount,category_id,date")
+      .eq("user_id", link.user_id)
+      .eq("type", "expense")
+      .gte("date", yearStart < range.start ? yearStart : range.start)
+      .lte("date", range.end)
+  );
 
   const enriched = (budgets || []).map((budget: any) => {
     const categoryIds = collectCategoryIds(context.categories, budget.category_id);

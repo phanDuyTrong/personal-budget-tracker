@@ -5,6 +5,7 @@ import { getMonthRangeByParts } from '@/lib/date';
 import { parseMoneyInput } from '@/lib/money';
 import { getRequiredUser } from '@/lib/auth';
 import { budgetFigures, yearToDateRange } from './period';
+import { fetchAllTransactions } from '@/lib/transactionsFetch';
 
 // ── Budgets ───────────────────────────────────────────────────────
 export const useBudgets = ({ year, month }) => useQuery({
@@ -19,13 +20,11 @@ export const useBudgets = ({ year, month }) => useQuery({
         if (error) throw error;
         const { from: startOfYear } = yearToDateRange(year, month);
         return Promise.all((budgets || []).map(async (b) => {
-            const { data: txs } = await supabase
-                .from('transactions_net')
-                .select('amount:net_amount,date')
-                .eq('category_id', b.category_id)
-                .eq('type', 'expense')
-                .gte('date', startOfYear)
-                .lte('date', endOfMonth);
+            const txs = await fetchAllTransactions(
+                'amount:net_amount,date',
+                (query) => query.eq('category_id', b.category_id).eq('type', 'expense').gte('date', startOfYear).lte('date', endOfMonth),
+                'transactions_net',
+            );
             const sum = (rows) => rows.reduce((s, t) => s + Number(t.amount), 0);
             const monthSpent = sum((txs || []).filter((t) => t.date >= startOfMonth));
             return { ...b, ...budgetFigures({ amount: b.amount, isYearly: b.is_yearly, monthSpent, ytdSpent: sum(txs || []) }) };
