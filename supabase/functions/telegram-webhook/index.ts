@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsonResponse } from "../_shared/cors.ts";
+import { budgetFigures } from "../_shared/budget-period.ts";
 import {
   flattenTelegramItems,
   findExplicitTripMatch,
@@ -3483,7 +3484,7 @@ async function handleBudgetInsights(
   const context = await loadContext(link.user_id, link.default_wallet_id);
   const { data: budgets, error: budgetError } = await supabase
     .from("budgets")
-    .select("id,amount,period,start_date,category_id,category:categories(id,name,parent_id)")
+    .select("id,amount,period,is_yearly,start_date,category_id,category:categories(id,name,parent_id)")
     .eq("user_id", link.user_id)
     .order("created_at", { ascending: false });
   if (budgetError) throw budgetError;
@@ -3499,26 +3500,32 @@ async function handleBudgetInsights(
     return true;
   }
 
+  // Yearly budgets compare against this year's spend up to range.end.
+  const yearStart = `${range.end.slice(0, 4)}-01-01`;
   const { data: expenseRows, error: txError } = await supabase
     .from("transactions_net")
-    .select("amount:net_amount,category_id")
+    .select("amount:net_amount,category_id,date")
     .eq("user_id", link.user_id)
     .eq("type", "expense")
-    .gte("date", range.start)
+    .gte("date", yearStart < range.start ? yearStart : range.start)
     .lte("date", range.end);
   if (txError) throw txError;
 
   const enriched = (budgets || []).map((budget: any) => {
     const categoryIds = collectCategoryIds(context.categories, budget.category_id);
-    const spent = (expenseRows || [])
-      .filter((tx: any) => categoryIds.includes(tx.category_id))
+    const spentFrom = (from: string) => (expenseRows || [])
+      .filter((tx: any) => tx.date >= from && categoryIds.includes(tx.category_id))
       .reduce((sum: number, tx: any) => sum + Number(tx.amount || 0), 0);
-    const limit = Number(budget.amount || 0);
-    const ratio = limit > 0 ? spent / limit : 0;
+    const figures = budgetFigures({
+      amount: budget.amount,
+      isYearly: budget.is_yearly,
+      monthSpent: spentFrom(range.start),
+      ytdSpent: spentFrom(yearStart),
+    });
+    const ratio = figures.percentage / 100;
     return {
       ...budget,
-      spent,
-      limit,
+      ...figures,
       ratio,
       status: budgetStatusLabel(ratio, languageIsVietnamese),
     };
@@ -3529,8 +3536,8 @@ async function handleBudgetInsights(
     text,
     [(item: any) => item.category?.name],
   );
-  const totalBudgetLimit = enriched.reduce((sum: number, budget: any) => sum + Number(budget.limit || 0), 0);
-  const totalBudgetSpent = enriched.reduce((sum: number, budget: any) => sum + Number(budget.spent || 0), 0);
+  const totalBudgetLimit = enriched.reduce((sum: number, budget: any) => sum + Number(budget.totalLimit || 0), 0);
+  const totalBudgetSpent = enriched.reduce((sum: number, budget: any) => sum + Number(budget.totalSpent || 0), 0);
   const totalBudgetRatio = totalBudgetLimit > 0 ? totalBudgetSpent / totalBudgetLimit : 0;
   const rows = requestedBudget ? [requestedBudget] : [...enriched].sort((a, b) => b.ratio - a.ratio);
   const tableRows = rows.slice(0, requestedBudget ? 1 : 7).map((budget: any) => {
